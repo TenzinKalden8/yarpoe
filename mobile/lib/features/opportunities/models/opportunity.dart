@@ -56,7 +56,7 @@ class Opportunity {
       applicationUrl: map['applicationUrl'],
       isPublished: map['isPublished'],
     );
-}
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -76,7 +76,4 @@ class Opportunity {
       'isPublished': isPublished,
     };
   }
-
-
-  
 }

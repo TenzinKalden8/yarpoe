@@ -1,5 +1,6 @@
-import '../features/opportunities/presentation/home_screen.dart';
 import 'package:flutter/material.dart';
+
+import 'router.dart';
 import 'theme.dart';
 
 class YarpoeApp extends StatelessWidget {
@@ -7,11 +8,11 @@ class YarpoeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Yarpoe',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const HomeScreen(),
+      routerConfig: appRouter,
     );
   }
 }

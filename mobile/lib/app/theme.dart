@@ -6,9 +6,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
 
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2563EB),
-      ),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB)),
 
       scaffoldBackgroundColor: Colors.white,
 
