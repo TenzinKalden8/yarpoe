@@ -1,269 +1,124 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../../app/design/colors.dart';
-import '../../../app/design/typography.dart';
-import '../providers/auth_mode_provider.dart';
 import '../widgets/auth_card.dart';
 
-class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+typedef EmailAction =
+    Future<void> Function({required String email, required String password});
 
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key, required this.signIn, required this.register});
+  final EmailAction signIn;
+  final EmailAction register;
   @override
-  ConsumerState<AuthScreen> createState() => _AuthScreenState();
+  State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends ConsumerState<AuthScreen> {
-  final _formKey = GlobalKey<FormState>();
+class _AuthScreenState extends State<AuthScreen> {
+  final form = GlobalKey<FormState>();
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool creating = false;
+  bool busy = false;
+  String? error;
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
 
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
+  Future<void> submit() async {
+    if (busy || !form.currentState!.validate()) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final action = creating ? widget.register : widget.signIn;
+      await action(email: email.text.trim(), password: password.text);
+    } on FirebaseAuthException catch (e) {
+      error = switch (e.code) {
+        'invalid-email' => 'Enter a valid email address.',
+        'weak-password' => 'Choose a stronger password.',
+        'email-already-in-use' => 'Unable to register. Try signing in.',
+        'too-many-requests' => 'Too many attempts. Try again later.',
+        'network-request-failed' => 'Check your connection and try again.',
+        'invalid-credential' ||
+        'wrong-password' ||
+        'user-not-found' => 'Check your email and password.',
+        _ => 'Unable to authenticate. Please try again.',
+      };
+    } catch (_) {
+      error = 'Unable to authenticate. Please try again.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final authMode = ref.watch(authModeProvider);
-    final isSignUp = authMode == AuthMode.signUp;
-
+    final title = creating ? 'Create account' : 'Sign in';
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.headlineSmall),
+        TextFormField(
+          controller: email,
+          enabled: !busy,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email'),
+          validator: (v) =>
+              RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v?.trim() ?? '')
+              ? null
+              : 'Enter a valid email address.',
+        ),
+        TextFormField(
+          controller: password,
+          enabled: !busy,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+          validator: (v) {
+            if (v == null || v.isEmpty) return 'Enter your password.';
+            if (creating && v.length < 6) return 'Use at least 6 characters.';
+            return null;
+          },
+        ),
+        if (error != null)
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: busy ? null : submit,
+          child: Text(busy ? 'Please wait…' : title),
+        ),
+        TextButton(
+          onPressed: busy
+              ? null
+              : () => setState(() {
+                  creating = !creating;
+                  password.clear();
+                  error = null;
+                }),
+          child: Text(creating ? 'Use existing account' : 'Register'),
+        ),
+      ],
+    );
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 24,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 420,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSignUp
-                        ? 'Create your account'
-                        : 'Welcome back',
-                    style: AppTypography.heading,
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  Text(
-                    isSignUp
-                        ? 'Join Yarpoe and discover opportunities tailored to you.'
-                        : 'Sign in to continue your career journey.',
-                    style: AppTypography.caption,
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  AuthCard(
-                    child: Form(
-                      key: _formKey,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: Column(
-                          key: ValueKey(isSignUp),
-                          crossAxisAlignment:
-                              CrossAxisAlignment.stretch,
-                          children: [
-                            _buildEmailField(),
-
-                            const SizedBox(height: 20),
-
-                            _buildPasswordField(),
-
-                            if (isSignUp) ...[
-                              const SizedBox(height: 20),
-                              _buildConfirmPasswordField(),
-                            ],
-
-                            const SizedBox(height: 32),
-
-                            SizedBox(
-                              height: 52,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor:
-                                      AppColors.primary,
-                                  elevation: 0,
-                                  shape:
-                                      RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(
-                                      14,
-                                    ),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  if (!_formKey.currentState!
-                                      .validate()) {
-                                    return;
-                                  }
-
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        isSignUp
-                                            ? 'Create Account coming next!'
-                                            : 'Sign In coming next!',
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Text(
-                                  isSignUp
-                                      ? 'Create Account'
-                                      : 'Sign In',
-                                  style:
-                                      AppTypography.button,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 24),
-                            Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  isSignUp
-                                      ? 'Already have an account?'
-                                      : "Don't have an account?",
-                                  style: AppTypography.caption,
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    ref
-                                        .read(
-                                          authModeProvider.notifier,
-                                        )
-                                        .toggle();
-                                  },
-                                  child: Text(
-                                    isSignUp
-                                        ? 'Sign In'
-                                        : 'Create Account',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      appBar: AppBar(title: const Text('Yarpoe')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: AuthCard(
+              child: Form(key: form, child: fields),
             ),
           ),
         ),
       ),
     );
-  }
-
-  Widget _buildEmailField() {
-    return TextFormField(
-      controller: _emailController,
-      keyboardType: TextInputType.emailAddress,
-      decoration: const InputDecoration(
-        labelText: 'Email',
-        border: OutlineInputBorder(),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) {
-          return 'Please enter your email';
-        }
-
-        if (!value.contains('@')) {
-          return 'Enter a valid email';
-        }
-
-        return null;
-      },
-    );
-  }
-
-  Widget _buildPasswordField() {
-    return TextFormField(
-      controller: _passwordController,
-      obscureText: _obscurePassword,
-      decoration: InputDecoration(
-        labelText: 'Password',
-        border: const OutlineInputBorder(),
-        suffixIcon: IconButton(
-          onPressed: () {
-            setState(() {
-              _obscurePassword = !_obscurePassword;
-            });
-          },
-          icon: Icon(
-            _obscurePassword
-                ? Icons.visibility_off
-                : Icons.visibility,
-          ),
-        ),
-      ),
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return 'Please enter your password';
-        }
-
-        if (value.length < 6) {
-          return 'Password must be at least 6 characters';
-        }
-
-        return null;
-      },
-    );
-  }
-
-  Widget _buildConfirmPasswordField() {
-    return TextFormField(
-      controller: _confirmPasswordController,
-      obscureText: _obscureConfirmPassword,
-      decoration: InputDecoration(
-        labelText: 'Confirm Password',
-        border: const OutlineInputBorder(),
-        suffixIcon: IconButton(
-          onPressed: () {
-            setState(() {
-              _obscureConfirmPassword =
-                  !_obscureConfirmPassword;
-            });
-          },
-          icon: Icon(
-            _obscureConfirmPassword
-                ? Icons.visibility_off
-                : Icons.visibility,
-          ),
-        ),
-      ),
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return 'Please confirm your password';
-        }
-
-        if (value != _passwordController.text) {
-          return 'Passwords do not match';
-        }
-
-        return null;
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
-    super.dispose();
   }
 }

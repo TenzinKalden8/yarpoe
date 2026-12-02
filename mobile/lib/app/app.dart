@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'design/colors.dart';
 
-import 'router.dart';
-import 'theme.dart';
-
-class YarpoeApp extends ConsumerWidget {
-  const YarpoeApp({super.key});
+class YarpoeApp extends StatelessWidget {
+  const YarpoeApp({super.key, required this.home});
+  final Widget home;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(appRouterProvider);
-
-    return MaterialApp.router(
-      title: 'Yarpoe',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      routerConfig: router,
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Yarpoe',
+    debugShowCheckedModeBanner: false,
+    home: home,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
+    ),
+  );
 }
