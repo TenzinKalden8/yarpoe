@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /organisations/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      // Administrators manage approval records using trusted Firebase tooling.
+      // All client writes, collection queries and other paths default to denied.
+    }
+  }
+}
