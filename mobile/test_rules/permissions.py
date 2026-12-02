@@ -1,6 +1,7 @@
 """Exercise Firebase rules with two real Auth emulator sessions on localhost."""
 import json
 import os
+import secrets
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -24,9 +25,17 @@ def request(method, url, token=None, body=None):
         return error.code, {}
 
 
+def email_action(action, email, password):
+    url = f"http://{AUTH}/identitytoolkit.googleapis.com/v1/accounts:{action}?key=demo"
+    return request("POST", url, body={
+        "email": email, "password": password, "returnSecureToken": True,
+    })
+
+
 def account():
-    url = f"http://{AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo"
-    status, result = request("POST", url, body={"returnSecureToken": True})
+    email = f"{secrets.token_hex(8)}@example.test"
+    password = secrets.token_urlsafe(16)
+    status, result = email_action("signUp", email, password)
     assert status == 200
     return result["localId"], result["idToken"]
 
@@ -38,6 +47,16 @@ class Permissions(unittest.TestCase):
         _, cls.other = account()
         cls.record = f"{BASE}/organisations/{cls.uid}"
         cls.data = {"fields": {"name": {"stringValue": "Demo organisation"}}}
+
+    def test_email_password_session(self):
+        email = f"{secrets.token_hex(8)}@example.test"
+        password = secrets.token_urlsafe(16)
+        created, account_data = email_action("signUp", email, password)
+        self.assertEqual(created, 200)
+        signed_in, session = email_action("signInWithPassword", email, password)
+        self.assertEqual(signed_in, 200)
+        self.assertEqual(session["localId"], account_data["localId"])
+        self.assertEqual(email_action("signInWithPassword", email, password + "x")[0], 400)
 
     def test_self_approval_denied(self):
         uid, token = account()
