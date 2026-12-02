@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:yarpoe/features/auth/widgets/auth_card.dart';
 
 import '../../navigation/presentation/main_navigation_screen.dart';
 import '../providers/auth_provider.dart';
