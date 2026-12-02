@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/design/spacing.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/widgets/app_search_bar.dart';
-import '../../opportunities/providers/opportunity_providers.dart';
+import '../../opportunities/data/opportunity_repository.dart';
 import '../../opportunities/widgets/opportunity_card.dart';
 
-class ExploreScreen extends ConsumerStatefulWidget {
+class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
 
   @override
-  ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
+  State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController searchController = TextEditingController();
 
   String selectedCategory = 'All';
@@ -28,7 +27,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final repository = ref.watch(opportunityRepositoryProvider);
+    final repository = const OpportunityRepository();
 
     const categories = [
       'All',
