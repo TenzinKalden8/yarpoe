@@ -1,62 +1,74 @@
 import 'package:flutter/material.dart';
-import '../../../app/design/spacing.dart';
-import '../../../app/design/typography.dart';
 import 'package:go_router/go_router.dart';
 
-class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+import '../../../app/design/colors.dart';
+import '../../../app/design/spacing.dart';
+import '../../../app/design/typography.dart';
+import '../../../shared/widgets/primary_button.dart';
+
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+          ),
           child: Column(
             children: [
-              const Spacer(),
+              const Spacer(flex: 2),
 
-              // Logo placeholder
-              const FlutterLogo(size: 80),
+              // TODO: Replace with Yarpoe logo
+              const FlutterLogo(size: 88),
 
-              const SizedBox(height: AppSpacing.lg),
-
-              const Text('Yarpoe', style: AppTypography.display),
-
-              const SizedBox(height: AppSpacing.sm),
-
-              const Text('Career Companion', style: AppTypography.caption),
-
-              const SizedBox(height: AppSpacing.xxxl),
+              const SizedBox(height: 24),
 
               const Text(
-                'Discover opportunities.\nBuild your career.',
+                'Yarpoe',
+                style: AppTypography.display,
+              ),
+
+              const SizedBox(height: 8),
+
+              Text(
+                'Career Companion',
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+
+              const Spacer(),
+
+              const Text(
+                'Your next opportunity\nstarts here.',
                 textAlign: TextAlign.center,
                 style: AppTypography.heading,
               ),
 
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: 20),
 
-              const Text(
-                'Find internships, scholarships,\nresearch opportunities and jobs\nfrom Tibetan organizations\nworldwide.',
+              Text(
+                'Built for students ready to grow.',
                 textAlign: TextAlign.center,
-                style: AppTypography.body,
-              ),
-
-              const Spacer(),
-
-              SizedBox(
-                width: double.infinity,
-                height: AppSpacing.xxxl,
-                child: ElevatedButton(
-                  onPressed: () {
-                    context.go('/interests');
-                  },
-                  child: const Text('Get Started'),
+                style: AppTypography.body.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
 
-              const SizedBox(height: AppSpacing.lg),
+              const Spacer(flex: 2),
+
+              PrimaryButton(
+                text: 'Get Started',
+                onPressed: () {
+                  context.go('/interests');
+                },
+              ),
+
+              const SizedBox(height: AppSpacing.xl),
             ],
           ),
         ),

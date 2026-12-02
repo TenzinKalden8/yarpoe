@@ -42,6 +42,13 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
+  // Buttons
+  static const TextStyle button = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: Colors.white,
+  );
+
   // Small Text
   static const TextStyle caption = TextStyle(
     fontSize: 14,
