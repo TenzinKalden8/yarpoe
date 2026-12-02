@@ -58,7 +58,8 @@ class ListingPermissions(unittest.TestCase):
                    ("ownerUid", {"stringValue": self.b}), ("organisationName", {"stringValue": "B"}),
                    ("published", {"stringValue": "true"}), ("deadline", {"integerValue": "42"}),
                    ("extra", {"booleanValue": True})]
-        for url in ["http://example.org", "javascript:alert(1)", "https://user@example.org"]:
+        for url in ["http://example.org", "javascript:alert(1)", "https://user@example.org",
+                    "https://example.org/invalid\x00path"]:
             invalid.append(("applicationUrl", {"stringValue": url}))
         for key, value in invalid:
             with self.subTest(field=key):
@@ -66,6 +67,20 @@ class ListingPermissions(unittest.TestCase):
         del self.fields["description"]
         self.assertEqual(self.write(self.ta), 403)
         self.assertEqual(request("DELETE", self.url, self.ta)[0], 403)
+
+    def test_all_types_and_query_boundaries(self):
+        for kind in ["internship", "full-time job", "scholarship", "fellowship"]:
+            with self.subTest(kind=kind):
+                self.assertEqual(self.write(self.ta, type={"stringValue": kind}), 200)
+        b_url = self.url + "-b"
+        b_fields = {**self.fields, "ownerUid": {"stringValue": self.b},
+                    "organisationName": {"stringValue": "B"}}
+        self.assertEqual(request("PATCH", b_url, self.tb, {"fields": b_fields})[0], 200)
+        status, owned = self.query(self.tb, "ownerUid", {"stringValue": self.b})
+        self.assertEqual(status, 200)
+        self.assertEqual(owned, [b_url.split("/")[-1]])
+        self.assertEqual(request("GET", f"{BASE}/opportunities", self.seeker)[0], 403)
+        self.assertEqual(self.query(self.seeker, "published", {"booleanValue": False})[0], 403)
 
     def test_revocation(self):
         self.assertEqual(self.write(self.ta), 200)

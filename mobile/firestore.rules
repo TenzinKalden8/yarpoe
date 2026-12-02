@@ -10,6 +10,7 @@ service cloud.firestore {
     }
     function httpsLink(url) {
       return url is string && url.size() <= 2048
+        && !url.matches('(?s).*[\\x00-\\x1f\\x7f].*')
         && url.matches('https://([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}([/?#][^\\s\\\\]*)?');
     }
     function valid(d) {
