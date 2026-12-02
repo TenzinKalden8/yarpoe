@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/design/spacing.dart';
+import '../../../shared/widgets/app_search_bar.dart';
 import '../../../shared/widgets/section_heading.dart';
+import '../../opportunities/providers/opportunity_providers.dart';
 import '../../opportunities/widgets/opportunity_card.dart';
 import '../widgets/home_header.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repository = ref.watch(opportunityRepositoryProvider);
+
+    final opportunities = repository.getAllOpportunities();
+
+    final featuredOpportunities = opportunities
+        .where((opportunity) => opportunity.isFeatured)
+        .toList();
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -17,12 +28,14 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Greeting
               const HomeHeader(userName: 'Tenzin Kalden'),
 
-              const SizedBox(height: AppSpacing.xxl),
+              const SizedBox(height: AppSpacing.xl),
 
-              // Recommended
+              const AppSearchBar(),
+
+              const SizedBox(height: AppSpacing.xl),
+
               SectionHeading(
                 title: 'Recommended for You',
                 actionText: 'See all',
@@ -31,16 +44,17 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: AppSpacing.md),
 
-              const OpportunityCard(
-                title: 'Summer Internship',
-                organization: 'CTA Sherig',
-                location: 'Remote',
-                deadline: '5 days left',
+              ...featuredOpportunities.map(
+                (opportunity) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: OpportunityCard(
+                    opportunity: opportunity,
+                  ),
+                ),
               ),
 
               const SizedBox(height: AppSpacing.lg),
 
-              // Recently Posted
               SectionHeading(
                 title: 'Recently Posted',
                 actionText: 'See all',
@@ -49,23 +63,14 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: AppSpacing.md),
 
-              const OpportunityCard(
-                title: 'Research Assistant',
-                organization: 'Tibet Policy Institute',
-                location: 'Dharamshala',
-                deadline: '12 days left',
+              ...opportunities.map(
+                (opportunity) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: OpportunityCard(
+                    opportunity: opportunity,
+                  ),
+                ),
               ),
-
-              const SizedBox(height: AppSpacing.md),
-
-              const OpportunityCard(
-                title: 'Google Student Ambassador',
-                organization: 'Google',
-                location: 'Remote',
-                deadline: '3 days left',
-              ),
-
-              const SizedBox(height: AppSpacing.xxl),
             ],
           ),
         ),

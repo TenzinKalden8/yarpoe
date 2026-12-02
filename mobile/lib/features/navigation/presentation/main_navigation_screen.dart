@@ -14,7 +14,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int currentIndex = 0;
 
-  final pages = const [
+  final pages = [
     HomeScreen(),
     ExploreScreen(),
     SavedScreen(),
