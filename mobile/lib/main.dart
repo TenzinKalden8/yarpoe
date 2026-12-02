@@ -7,6 +7,8 @@ import 'app/app.dart';
 import 'features/auth/repositories/auth_repository.dart';
 import 'features/auth/presentation/auth_gate.dart';
 import 'firebase_options.dart';
+import 'features/opportunities/data/opportunity_repository.dart';
+import 'features/opportunities/presentation/opportunity_workspace.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +40,7 @@ Future<void> main() async {
     db.useFirestoreEmulator(host, 8080, automaticHostMapping: false);
   }
   final repository = AuthRepository(auth);
+  final listings = OpportunityRepository(db);
   runApp(
     YarpoeApp(
       home: AuthGate(
@@ -45,6 +48,12 @@ Future<void> main() async {
         signIn: repository.signInWithEmail,
         register: repository.registerWithEmail,
         signOut: repository.signOut,
+        home: (uid, name) => OpportunityWorkspace(
+          key: ValueKey(name),
+          repository: listings,
+          uid: uid,
+          organisation: name,
+        ),
         approvals: (uid) => db
             .collection('organisations')
             .doc(uid)
@@ -53,7 +62,12 @@ Future<void> main() async {
               if (doc.metadata.isFromCache || doc.metadata.hasPendingWrites) {
                 throw StateError('Server confirmation required');
               }
-              return doc.exists;
+              if (!doc.exists) return null;
+              final name = doc.data()?['name'];
+              if (name is! String || name.trim().isEmpty || name.length > 120) {
+                throw StateError('Invalid approval record');
+              }
+              return name;
             }),
       ),
     ),

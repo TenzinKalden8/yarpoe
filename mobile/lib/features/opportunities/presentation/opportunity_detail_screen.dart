@@ -1,131 +1,60 @@
 import 'package:flutter/material.dart';
-
-import '../../../app/design/colors.dart';
-import '../../../app/design/radius.dart';
-import '../../../app/design/spacing.dart';
-import '../../../app/design/typography.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/opportunity.dart';
 
 class OpportunityDetailScreen extends StatelessWidget {
-  const OpportunityDetailScreen({
-    super.key,
-    required this.opportunity,
-  });
+  const OpportunityDetailScreen({super.key, required this.opportunity});
+  final Stream<Opportunity?> opportunity;
 
-  final Opportunity opportunity;
+  Future<void> openLink(BuildContext context, String value) async {
+    final uri = applicationUri(value);
+    if (uri == null) return;
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // The system may have no browser available.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the application link.')),
+      );
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Opportunity'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Opportunity details')),
+    body: StreamBuilder<Opportunity?>(
+      stream: opportunity,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final item = snapshot.data;
+        if (snapshot.hasError || item == null || !item.published) {
+          return const Center(child: Text('This opportunity is unavailable.'));
+        }
+        final link = item.applicationUrl;
+        return ListView(
+          padding: const EdgeInsets.all(20),
           children: [
-            Text(
-              opportunity.title,
-              style: AppTypography.heading,
-            ),
-
-            const SizedBox(height: AppSpacing.sm),
-
-            Text(
-              opportunity.organizationName,
-              style: AppTypography.subtitle,
-            ),
-
-            const SizedBox(height: AppSpacing.xl),
-
-            _InfoTile(
-              icon: Icons.location_on_outlined,
-              label: "Location",
-              value: opportunity.location,
-            ),
-
-            _InfoTile(
-              icon: Icons.work_outline,
-              label: "Work Mode",
-              value: opportunity.workMode,
-            ),
-
-            _InfoTile(
-              icon: Icons.payments_outlined,
-              label: "Stipend",
-              value: opportunity.stipend,
-            ),
-
-            _InfoTile(
-              icon: Icons.schedule,
-              label: "Duration",
-              value: opportunity.duration,
-            ),
-
-            const SizedBox(height: AppSpacing.xl),
-
-            Text(
-              "Description",
-              style: AppTypography.title,
-            ),
-
-            const SizedBox(height: AppSpacing.sm),
-
-            Text(
-              opportunity.description,
-              style: AppTypography.body,
-            ),
+            Text(item.title, style: Theme.of(context).textTheme.headlineSmall),
+            Text(item.organisationName),
+            const SizedBox(height: 12),
+            Text(item.type),
+            Text('Apply by ${dateLabel(item.deadline)}'),
+            const SizedBox(height: 20),
+            Text(item.description),
+            if (link != null && applicationUri(link) != null) ...[
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => openLink(context, link),
+                child: const Text('Open application link'),
+              ),
+            ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoTile extends StatelessWidget {
-  const _InfoTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Row(
-        children: [
-          Icon(icon),
-
-          const SizedBox(width: AppSpacing.md),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: AppTypography.caption,
-                ),
-                Text(
-                  value,
-                  style: AppTypography.body,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
 }
