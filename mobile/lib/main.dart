@@ -31,6 +31,8 @@ Future<void> main() async {
         );
   final auth = FirebaseAuth.instanceFor(app: app);
   final db = FirebaseFirestore.instanceFor(app: app);
+  // The MVP requires online verification. Keep Firestore data off disk.
+  db.settings = const Settings(persistenceEnabled: false);
   if (local) {
     const host = String.fromEnvironment(
       'EMULATOR_HOST',

@@ -24,6 +24,18 @@ Opportunity sample(
 );
 
 void main() {
+  test('a deadline expires after its calendar day', () {
+    final deadline = DateTime.utc(2028, 2, 29);
+    expect(
+      deadlineStatus(deadline, now: DateTime(2028, 2, 29, 23, 59)),
+      'Apply by 2028-02-29',
+    );
+    expect(
+      deadlineStatus(deadline, now: DateTime(2028, 3, 1)),
+      'Expired 2028-02-29',
+    );
+  });
+
   test('deadlines must be real dates and application links must be HTTPS', () {
     expect(parseDeadline('2028-02-29'), DateTime.utc(2028, 2, 29));
     for (final date in [
@@ -153,7 +165,10 @@ void main() {
     );
     updates.add(sample('Lab role', 'Campus', 'fellowship'));
     await tester.pump();
-    expect(find.text('Apply by 2028-02-29'), findsOneWidget);
+    expect(
+      find.text(deadlineStatus(DateTime.utc(2028, 2, 29))),
+      findsOneWidget,
+    );
     expect(find.text('Open application link'), findsOneWidget);
     updates.add(null);
     await tester.pump();

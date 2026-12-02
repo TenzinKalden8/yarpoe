@@ -22,6 +22,15 @@ Uri? applicationUri(String value) {
 String dateLabel(DateTime date) =>
     date.toUtc().toIso8601String().split('T').first;
 
+// Stored deadlines are calendar dates. The deadline day is inclusive locally.
+String deadlineStatus(DateTime deadline, {DateTime? now}) {
+  final today = (now ?? DateTime.now()).toLocal();
+  final expired = deadline.toUtc().isBefore(
+    DateTime.utc(today.year, today.month, today.day),
+  );
+  return '${expired ? "Expired" : "Apply by"} ${dateLabel(deadline)}';
+}
+
 DateTime? parseDeadline(String value) {
   if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
   final date = DateTime.tryParse('${value}T00:00:00Z');
