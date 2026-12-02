@@ -1,43 +1,57 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/opportunity.dart';
-import 'mock_opportunities.dart';
 
 class OpportunityRepository {
-  const OpportunityRepository();
+  OpportunityRepository(FirebaseFirestore db)
+    : listings = db.collection('opportunities');
+  final CollectionReference<Map<String, dynamic>> listings;
 
-  List<Opportunity> getAllOpportunities() {
-    return List.unmodifiable(mockOpportunities);
+  Stream<List<Opportunity>> watchListings({String? ownerUid}) {
+    final query = ownerUid == null
+        ? listings.where('published', isEqualTo: true)
+        : listings.where('ownerUid', isEqualTo: ownerUid);
+    return query.snapshots(includeMetadataChanges: true).map((snapshot) {
+      if (snapshot.metadata.isFromCache || snapshot.metadata.hasPendingWrites) {
+        throw StateError('Waiting for server confirmation.');
+      }
+      return snapshot.docs.map(Opportunity.fromDocument).toList()
+        ..sort((a, b) => a.deadline.compareTo(b.deadline));
+    });
   }
 
-  List<Opportunity> getFeaturedOpportunities() {
-    return getAllOpportunities()
-        .where((opportunity) => opportunity.isFeatured)
-        .toList();
-  }
+  Stream<Opportunity?> watchPublished(String id) =>
+      listings.doc(id).snapshots(includeMetadataChanges: true).map((doc) {
+        if (doc.metadata.isFromCache ||
+            doc.metadata.hasPendingWrites ||
+            !doc.exists ||
+            doc.data()?['published'] != true) {
+          return null;
+        }
+        return Opportunity.fromDocument(doc);
+      });
 
-  List<Opportunity> searchOpportunities(String query) {
-    if (query.trim().isEmpty) {
-      return getAllOpportunities();
+  Future<void> save(Opportunity item, {required bool creating}) {
+    final data = <String, dynamic>{
+      'title': item.title,
+      'description': item.description,
+      'organisationName': item.organisationName,
+      'type': item.type,
+      'deadline': Timestamp.fromDate(item.deadline),
+      if (item.applicationUrl != null) 'applicationUrl': item.applicationUrl,
+    };
+    final ref = listings.doc(item.id);
+    if (creating) {
+      return ref.set({...data, 'ownerUid': item.ownerUid, 'published': false});
     }
-
-    final search = query.toLowerCase();
-
-    return getAllOpportunities().where((opportunity) {
-      return opportunity.title.toLowerCase().contains(search) ||
-          opportunity.organizationName.toLowerCase().contains(search) ||
-          opportunity.location.toLowerCase().contains(search) ||
-          opportunity.categories.any(
-            (category) => category.toLowerCase().contains(search),
-          );
-    }).toList();
-  }
-
-  Opportunity? getOpportunityById(String id) {
-    try {
-      return getAllOpportunities().firstWhere(
-        (opportunity) => opportunity.id == id,
-      );
-    } catch (_) {
-      return null;
+    if (item.applicationUrl == null) {
+      data['applicationUrl'] = FieldValue.delete();
     }
+    return ref.update(data);
   }
+
+  Future<void> publish(String id, bool published, String organisationName) =>
+      listings.doc(id).update({
+        'published': published,
+        'organisationName': organisationName,
+      });
 }
