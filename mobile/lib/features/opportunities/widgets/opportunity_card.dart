@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/design/colors.dart';
 import '../../../app/design/radius.dart';
@@ -8,9 +7,8 @@ import '../../../app/design/typography.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../models/opportunity.dart';
 import '../presentation/opportunity_detail_screen.dart';
-import '../providers/saved_opportunities_provider.dart';
 
-class OpportunityCard extends ConsumerWidget {
+class OpportunityCard extends StatelessWidget {
   const OpportunityCard({
     super.key,
     required this.opportunity,
@@ -19,11 +17,7 @@ class OpportunityCard extends ConsumerWidget {
   final Opportunity opportunity;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final savedOpportunities = ref.watch(savedOpportunitiesProvider);
-
-    final isSaved = savedOpportunities.contains(opportunity.id);
-
+  Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -64,19 +58,6 @@ class OpportunityCard extends ConsumerWidget {
                   child: Text(
                     opportunity.organizationName,
                     style: AppTypography.caption,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    ref
-                        .read(savedOpportunitiesProvider.notifier)
-                        .toggleSaved(opportunity.id);
-                  },
-                  icon: Icon(
-                    isSaved
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
-                    color: AppColors.textSecondary,
                   ),
                 ),
               ],

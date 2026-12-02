@@ -11,8 +11,9 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const local = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
-  if (local && !kDebugMode)
+  if (local && !kDebugMode) {
     throw StateError('Emulators require a debug build.');
+  }
   final app = local
       ? await Firebase.initializeApp(
           name: 'demo',

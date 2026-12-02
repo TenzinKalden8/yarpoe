@@ -20,14 +20,16 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<String?>(
     stream: sessions,
     builder: (context, session) {
-      if (session.hasError)
+      if (session.hasError) {
         return const Scaffold(
           body: Center(
             child: Text('Session unavailable. Reopen Yarpoe to retry.'),
           ),
         );
-      if (session.connectionState == ConnectionState.waiting)
+      }
+      if (session.connectionState == ConnectionState.waiting) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
       final uid = session.data;
       if (uid == null) return AuthScreen(signIn: signIn, register: register);
       return _AccountHome(
@@ -60,10 +62,11 @@ class _AccountHomeState extends State<_AccountHome> {
     try {
       await widget.signOut();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sign out failed. Please try again.')),
         );
+      }
     } finally {
       if (mounted) setState(() => signingOut = false);
     }
@@ -84,8 +87,9 @@ class _AccountHomeState extends State<_AccountHome> {
       child: StreamBuilder<bool>(
         stream: approval,
         builder: (context, role) {
-          if (role.connectionState == ConnectionState.waiting)
+          if (role.connectionState == ConnectionState.waiting) {
             return const CircularProgressIndicator();
+          }
           if (role.hasError || !role.hasData) {
             return Column(
               mainAxisSize: MainAxisSize.min,
