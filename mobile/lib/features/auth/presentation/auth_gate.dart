@@ -4,14 +4,16 @@ import 'auth_screen.dart';
 class AuthGate extends StatelessWidget {
   const AuthGate({
     super.key,
+    required this.home,
     required this.sessions,
     required this.approvals,
     required this.signIn,
     required this.register,
     required this.signOut,
   });
+  final Widget Function(String uid, String? name) home;
   final Stream<String?> sessions;
-  final Stream<bool> Function(String uid) approvals;
+  final Stream<String?> Function(String uid) approvals;
   final EmailAction signIn;
   final EmailAction register;
   final Future<void> Function() signOut;
@@ -34,6 +36,7 @@ class AuthGate extends StatelessWidget {
       if (uid == null) return AuthScreen(signIn: signIn, register: register);
       return _AccountHome(
         key: ValueKey(uid),
+        home: (name) => home(uid, name),
         approvals: () => approvals(uid),
         signOut: signOut,
       );
@@ -43,18 +46,20 @@ class AuthGate extends StatelessWidget {
 
 class _AccountHome extends StatefulWidget {
   const _AccountHome({
+    required this.home,
     super.key,
     required this.approvals,
     required this.signOut,
   });
-  final Stream<bool> Function() approvals;
+  final Widget Function(String? name) home;
+  final Stream<String?> Function() approvals;
   final Future<void> Function() signOut;
   @override
   State<_AccountHome> createState() => _AccountHomeState();
 }
 
 class _AccountHomeState extends State<_AccountHome> {
-  late Stream<bool> approval = widget.approvals();
+  late Stream<String?> approval = widget.approvals();
   bool signingOut = false;
 
   Future<void> logout() async {
@@ -84,13 +89,13 @@ class _AccountHomeState extends State<_AccountHome> {
       ],
     ),
     body: Center(
-      child: StreamBuilder<bool>(
+      child: StreamBuilder<String?>(
         stream: approval,
         builder: (context, role) {
           if (role.connectionState == ConnectionState.waiting) {
             return const CircularProgressIndicator();
           }
-          if (role.hasError || !role.hasData) {
+          if (role.hasError || role.connectionState != ConnectionState.active) {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -103,10 +108,7 @@ class _AccountHomeState extends State<_AccountHome> {
               ],
             );
           }
-          return Text(
-            role.data! ? 'Organisation dashboard' : 'Opportunity seeker home',
-            style: Theme.of(context).textTheme.headlineSmall,
-          );
+          return widget.home(role.data);
         },
       ),
     ),

@@ -73,15 +73,20 @@ void main() {
     'account changes, verification failures and sign-out clear privileged UI',
     (tester) async {
       final sessions = StreamController<String?>.broadcast(sync: true);
-      final roles = <StreamController<bool>>[];
+      final roles = <StreamController<String?>>[];
       final checks = <String>[];
       await tester.pumpWidget(
         MaterialApp(
           home: AuthGate(
+            home: (_, name) => Text(
+              name == null
+                  ? 'Opportunity seeker home'
+                  : 'Organisation dashboard',
+            ),
             sessions: sessions.stream,
             approvals: (uid) {
               checks.add(uid);
-              roles.add(StreamController<bool>.broadcast(sync: true));
+              roles.add(StreamController<String?>.broadcast(sync: true));
               return roles.last.stream;
             },
             signIn: ({required email, required password}) async {},
@@ -97,7 +102,7 @@ void main() {
 
       sessions.add('first');
       await deliver();
-      roles.last.add(true);
+      roles.last.add('Approved');
       await deliver();
       expect(find.text('Organisation dashboard'), findsOneWidget);
       sessions.add('second');
@@ -109,13 +114,13 @@ void main() {
       await tester.tap(find.text('Retry'));
       await deliver();
       expect(checks, ['first', 'second', 'second']);
-      roles.last.add(false);
+      roles.last.add(null);
       await deliver();
       expect(find.text('Opportunity seeker home'), findsOneWidget);
-      roles.last.add(true);
+      roles.last.add('Approved');
       await deliver();
       expect(find.text('Organisation dashboard'), findsOneWidget);
-      roles.last.add(false);
+      roles.last.add(null);
       await deliver();
       expect(find.text('Organisation dashboard'), findsNothing);
       await tester.tap(find.text('Sign out'));

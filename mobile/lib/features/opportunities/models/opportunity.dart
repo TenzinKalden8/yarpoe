@@ -1,88 +1,64 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+const opportunityTypes = [
+  'internship',
+  'full-time job',
+  'scholarship',
+  'fellowship',
+];
+
+Uri? applicationUri(String value) {
+  final pattern = RegExp(
+    r'^https://([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}([/?#][^\s\\]*)?$',
+  );
+  if (value.length > 2048 ||
+      !pattern.hasMatch(value) ||
+      value.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+    return null;
+  }
+  return Uri.tryParse(value);
+}
+
+String dateLabel(DateTime date) =>
+    date.toUtc().toIso8601String().split('T').first;
+
+DateTime? parseDeadline(String value) {
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
+  final date = DateTime.tryParse('${value}T00:00:00Z');
+  return date != null && date.year > 0 && dateLabel(date) == value
+      ? date
+      : null;
+}
+
 class Opportunity {
-  final String id;
-  final String title;
-
-  final String organizationId;
-  final String organizationName;
-  final String organizationLogoUrl;
-
-  final String description;
-
-  final String location;
-  final String workMode;
-
-  final List<String> categories;
-
-  final String stipend;
-  final String duration;
-
-  final DateTime applicationDeadline;
-  final DateTime postedAt;
-
-  final String applicationUrl;
-
-  final bool isPublished;
-  final bool isFeatured;
-
-
   const Opportunity({
     required this.id,
     required this.title,
-    required this.organizationId,
-    required this.organizationName,
-    required this.organizationLogoUrl,
     required this.description,
-    required this.location,
-    required this.workMode,
-     required this.categories,
-    required this.stipend,
-    required this.duration,
-    required this.applicationDeadline,
-    required this.postedAt,
-    required this.applicationUrl,
-    required this.isPublished,
-    required this.isFeatured,
+    required this.organisationName,
+    required this.ownerUid,
+    required this.type,
+    required this.deadline,
+    required this.published,
+    this.applicationUrl,
   });
+  final String id, title, description, organisationName, ownerUid, type;
+  final DateTime deadline;
+  final bool published;
+  final String? applicationUrl;
 
-  factory Opportunity.fromMap(Map<String, dynamic> map) {
+  factory Opportunity.fromDocument(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data()!;
     return Opportunity(
-      id: map['id'],
-      title: map['title'],
-      organizationId: map['organizationId'],
-      organizationName: map['organizationName'],
-      organizationLogoUrl: map['organizationLogoUrl'],
-      description: map['description'],
-      location: map['location'],
-      workMode: map['workMode'],
-      categories: List<String>.from(map['categories']),
-      stipend: map['stipend'],
-      duration: map['duration'],
-      applicationDeadline: DateTime.parse(map['applicationDeadline']),
-      postedAt: DateTime.parse(map['postedAt']),
-      applicationUrl: map['applicationUrl'],
-      isPublished: map['isPublished'],
-      isFeatured: map['isFeatured'],
+      id: doc.id,
+      title: d['title'],
+      description: d['description'],
+      organisationName: d['organisationName'],
+      ownerUid: d['ownerUid'],
+      type: d['type'],
+      deadline: (d['deadline'] as Timestamp).toDate().toUtc(),
+      published: d['published'],
+      applicationUrl: d['applicationUrl'],
     );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'title': title,
-      'organizationId': organizationId,
-      'organizationName': organizationName,
-      'organizationLogoUrl': organizationLogoUrl,
-      'description': description,
-      'location': location,
-      'workMode': workMode,
-      'categories': categories,
-      'stipend': stipend,
-      'duration': duration,
-      'applicationDeadline': applicationDeadline.toIso8601String(),
-      'postedAt': postedAt.toIso8601String(),
-      'applicationUrl': applicationUrl,
-      'isPublished': isPublished,
-      'isFeatured': isFeatured,
-    };
   }
 }

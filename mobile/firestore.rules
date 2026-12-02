@@ -1,10 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function approved() {
+      return signedIn() && exists(/databases/$(database)/documents/organisations/$(request.auth.uid));
+    }
+    function textFits(value, limit) {
+      return value is string && value.size() <= limit && value.matches('(?s).*\\S.*');
+    }
+    function httpsLink(url) {
+      return url is string && url.size() <= 2048
+        && !url.matches('(?s).*[\\x00-\\x1f\\x7f].*')
+        && url.matches('https://([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}([/?#][^\\s\\\\]*)?');
+    }
+    function valid(d) {
+      let required = ['title','description','organisationName','ownerUid','type','deadline','published'];
+      return d.keys().hasAll(required) && d.keys().hasOnly(required.concat(['applicationUrl']))
+        && textFits(d.title, 120) && textFits(d.description, 4000)
+        && textFits(d.organisationName, 120)
+        && d.organisationName == get(/databases/$(database)/documents/organisations/$(request.auth.uid)).data.name
+        && d.ownerUid == request.auth.uid
+        && d.type in ['internship','full-time job','scholarship','fellowship']
+        && d.deadline is timestamp && d.published is bool
+        && (!('applicationUrl' in d) || httpsLink(d.applicationUrl));
+    }
     match /organisations/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      // Administrators manage approval records using trusted Firebase tooling.
-      // All client writes, collection queries and other paths default to denied.
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+    match /opportunities/{id} {
+      allow read: if signedIn() && (resource.data.published == true
+        || (resource.data.ownerUid == request.auth.uid && approved()));
+      allow create: if approved() && valid(request.resource.data);
+      allow update: if approved() && resource.data.ownerUid == request.auth.uid
+        && valid(request.resource.data);
     }
   }
 }
