@@ -54,6 +54,12 @@ flutter run -d <android-device-id> --dart-define=USE_FIREBASE_EMULATORS=true --d
 
 Emulator mode uses a separate Firebase app scoped to `demo-yarpoe` and requires a debug build. For a real Firebase project, email/password authentication must be enabled and the reviewed rules must be active before handling real accounts. Keep administrator credentials outside the app.
 
+## Physical Android verification
+
+The project owner manually confirmed registration, organisation approval, publishing, discovery, editing, unpublishing and approval revocation on a physical Android phone. An invalid organisation approval record correctly prevented role verification. Separate login, search, type filtering and external application link opening were outside the confirmed manual results.
+
+The earlier automated Android virtual-device test timed out. The physical-device results above are user-reported.
+
 ## Verification
 
 Stop the interactive emulators before starting the automated suite on the same ports.

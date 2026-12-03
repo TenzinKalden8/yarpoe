@@ -23,6 +23,8 @@ flutter run -d <android-device-id> --dart-define=USE_FIREBASE_EMULATORS=true
 
 Register an account and browse **Discover opportunities**. Register a second account and copy its UID from Authentication in the local Emulator Suite UI. In Firestore, create `organisations/{uid}` with a string field `name`. That account now sees **My opportunities**. Save a draft, publish it, then use the seeker account to search, filter and open its details. Unpublish it and confirm it disappears. Expired listings display their deadline and remain visible until withdrawn. [Full three-account walkthrough and USB-device setup](mobile/README.md)
 
+The project owner completed a physical Android demonstration. The confirmed checks are listed in the [mobile verification notes](mobile/README.md#physical-android-verification).
+
 ## Architecture and data
 
 ```mermaid
