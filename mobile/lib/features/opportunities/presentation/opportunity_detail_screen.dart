@@ -42,7 +42,7 @@ class OpportunityDetailScreen extends StatelessWidget {
             Text(item.organisationName),
             const SizedBox(height: 12),
             Text(item.type),
-            Text('Apply by ${dateLabel(item.deadline)}'),
+            Text(deadlineStatus(item.deadline)),
             const SizedBox(height: 20),
             Text(item.description),
             if (link != null && applicationUri(link) != null) ...[

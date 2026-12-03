@@ -125,7 +125,7 @@ class _WorkspaceState extends State<OpportunityWorkspace> {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           Text(
-                            '${item.published ? "Published" : "Draft"} · ${item.type} · ${dateLabel(item.deadline)}',
+                            '${item.published ? "Published" : "Draft"} · ${item.type} · ${deadlineStatus(item.deadline)}',
                           ),
                           Wrap(
                             children: [
@@ -214,7 +214,7 @@ class _DiscoveryState extends State<DiscoveryList> {
                     return ListTile(
                       title: Text(item.title),
                       subtitle: Text(
-                        '${item.organisationName} · ${item.type}\nApply by ${dateLabel(item.deadline)}',
+                        '${item.organisationName} · ${item.type}\n${deadlineStatus(item.deadline)}',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => widget.onOpen(item),
