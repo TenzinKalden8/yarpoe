@@ -43,6 +43,7 @@ void main() {
     'publish, revoke an open editor, and clear an open detail on sign-out',
     (tester) async {
       expect(const bool.fromEnvironment('USE_FIREBASE_EMULATORS'), isTrue);
+      debugPrint('Device verification: starting Yarpoe');
       await app.main();
       final demo = Firebase.app('demo');
       expect(demo.options.projectId, 'demo-yarpoe');
@@ -59,10 +60,11 @@ void main() {
       }
 
       Future<void> tap(Finder finder) async {
+        debugPrint('Device verification: tapping $finder');
         await waitFor(finder);
         await tester.ensureVisible(finder.first);
         await tester.tap(finder.first);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 300));
       }
 
       Future<void> fill(int index, String value) async {
