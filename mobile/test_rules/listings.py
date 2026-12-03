@@ -82,6 +82,15 @@ class ListingPermissions(unittest.TestCase):
         self.assertEqual(request("GET", f"{BASE}/opportunities", self.seeker)[0], 403)
         self.assertEqual(self.query(self.seeker, "published", {"booleanValue": False})[0], 403)
 
+    def test_incomplete_approval_denies_private_access(self):
+        self.assertEqual(self.write(self.ta), 200)
+        approval = f"{BASE}/organisations/{self.a}"
+        for fields in [{}, {"name": {"stringValue": "   "}}, {"name": {"booleanValue": True}}]:
+            self.assertEqual(request("PATCH", approval, "owner", {"fields": fields})[0], 200)
+            self.assertEqual(request("GET", self.url, self.ta)[0], 403)
+            self.assertEqual(self.query(self.ta, "ownerUid", {"stringValue": self.a})[0], 403)
+            self.assertEqual(self.write(self.ta, published={"booleanValue": True}), 403)
+
     def test_revocation(self):
         self.assertEqual(self.write(self.ta), 200)
         self.assertEqual(request("DELETE", f"{BASE}/organisations/{self.a}", "owner")[0], 200)

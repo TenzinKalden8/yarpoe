@@ -3,7 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function approved() {
-      return signedIn() && exists(/databases/$(database)/documents/organisations/$(request.auth.uid));
+      return signedIn() && textFits(
+        get(/databases/$(database)/documents/organisations/$(request.auth.uid)).data.name, 120);
     }
     function textFits(value, limit) {
       return value is string && value.size() <= limit && value.matches('(?s).*\\S.*');
