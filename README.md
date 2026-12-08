@@ -2,7 +2,15 @@
 
 Yarpoe is an Android internship-assessment project. Opportunity seekers discover internships, full-time jobs, scholarships and fellowships. Administrator-approved organisations create, edit, publish and withdraw their own listings.
 
-## Try the Android demo
+## Install the live Android assessment build
+
+The standalone release APK connects to Firebase Authentication and Cloud Firestore over the internet. Install the APK supplied privately by the project owner on an Android phone; no Flutter SDK, USB connection, ADB or local emulator is required. Dedicated reviewer accounts are supplied privately. New registrations start as seekers until an administrator approves an organisation.
+
+The owner deployed the Firestore rules and manually verified cloud registration and sign-in, organisation approval, opportunity creation, publication, discovery, search/filtering, editing, withdrawal and external link opening on a physical Android device without USB. These are owner-reported manual results, not cloud CI tests.
+
+See the [live backend setup and release build instructions](mobile/README.md#live-firebase-assessment-deployment). This is an assessment deployment, not a public production launch.
+
+## Try the Android demo locally
 
 Install Flutter 3.44.6 (Dart 3.12.2), an Android SDK and device or Android virtual device, Java 21, Python 3, Node 22 and Firebase CLI 15.23.0. For the local demo, use the disposable Firebase project `demo-yarpoe`. No Firebase login or production credentials are needed.
 
@@ -45,7 +53,7 @@ flowchart TD
 | `organisations/{uid}` | Trusted organisation name. Administrators manage approvals. Each signed-in client can read its own approval document. |
 | `opportunities/{id}` | Title, description, trusted organisation name, owner UID, type, deadline, published flag and optional HTTPS application URL. Signed-in users can read published listings. Approved owners can read their own drafts and create or update their own listings. |
 
-The app verifies the role with the server and discards the old workspace when the account or approval changes. Cached snapshots and pending local writes cannot grant access. Firestore rules independently verify ownership, current approval, name, allowed fields and field values on writes. Authentication uses Firebase email/password sessions. Client Firebase configuration identifies the app. Private administrative credentials belong outside the repository. Production deployment is a separate administrator decision. [Firestore rules](mobile/firestore.rules)
+The app verifies the role with the server and discards the old workspace when the account or approval changes. Cached snapshots and pending local writes cannot grant access. Firestore rules independently verify ownership, current approval, name, allowed fields and field values on writes. Authentication uses Firebase email/password sessions. Client Firebase configuration identifies the app. Private administrative credentials belong outside the repository. Public production distribution remains a separate administrator decision. [Firestore rules](mobile/firestore.rules)
 
 ## Verify a change
 
