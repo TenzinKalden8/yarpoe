@@ -18,6 +18,23 @@ Rules check approval on every write, keep the owner fixed and match the organisa
 
 The app searches title and organisation name on the device, then applies the selected type. This suits a small assessment dataset. Results show the earliest deadlines first, including expired listings while they remain published. Application links use HTTPS with a domain name. Open application link hands a validated URL to an external app. This validates URL syntax and scheme. The destination controls its own content.
 
+## Live Firebase assessment deployment
+
+The configured Android cloud project is `yarpoe-259ab`. An authorised project administrator must enable Email/Password Authentication, create the default Cloud Firestore database in production mode and deploy the repository rules. From `mobile/`, using an authorised Firebase CLI session:
+
+```sh
+firebase deploy --only firestore:rules --project yarpoe-259ab
+flutter build apk --release --dart-define=USE_FIREBASE_EMULATORS=false
+```
+
+The APK is generated at `build/app/outputs/flutter-apk/app-release.apk`. The existing Gradle configuration uses debug signing for this assessment release; configure dedicated release signing before public distribution. Install the APK on Android and use Wi-Fi or mobile data. No local emulator or USB connection is necessary.
+
+Register test accounts in the live app. In the cloud Authentication console, copy the intended organisation account's UID, then create `organisations/{uid}` in Cloud Firestore with a non-empty string field `name` (maximum 120 characters). Leave seeker accounts without approval records. Local emulator accounts and cloud accounts are separate. Keep reviewer credentials, administrator credentials and emulator exports out of GitHub; share reviewer access privately.
+
+### Cloud verification (8 December 2026)
+
+The project owner reported successful Firestore rules deployment, a 51 MB release APK build, and manual physical-device checks of registration/sign-in, organisation approval, opportunity creation, publishing, seeker discovery, search/filtering, editing, unpublishing and external application link opening without USB. Dedicated reviewer accounts were created and sign-in verified. One earlier test account could not sign in and was deleted; its exact failure cause was not established. These are owner-reported results, separate from the local automated tests below.
+
 ## Android demo with local Firebase emulators
 
 Install Flutter, the Android SDK, Firebase CLI, Python 3 and Java 21. Run the commands below from `mobile/`. Select the Java 21 installation for the Firebase CLI. On a Mac with Android Studio, its bundled Java runtime may be available at `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
