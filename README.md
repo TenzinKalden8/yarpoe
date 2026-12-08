@@ -4,7 +4,7 @@ Yarpoe is an Android internship-assessment project. Opportunity seekers discover
 
 ## Install the live Android assessment build
 
-The standalone release APK connects to Firebase Authentication and Cloud Firestore over the internet. Install the APK supplied privately by the project owner on an Android phone; no Flutter SDK, USB connection, ADB or local emulator is required. Dedicated reviewer accounts are supplied privately. New registrations start as seekers until an administrator approves an organisation.
+The standalone release APK connects to Firebase Authentication and Cloud Firestore over the internet. Install the APK supplied privately by me on an Android phone; no Flutter SDK, USB connection, ADB or local emulator is required. Dedicated reviewer accounts are supplied privately. New registrations start as seekers until an administrator approves an organisation.
 
 The owner deployed the Firestore rules and manually verified cloud registration and sign-in, organisation approval, opportunity creation, publication, discovery, search/filtering, editing, withdrawal and external link opening on a physical Android device without USB. These are owner-reported manual results, not cloud CI tests.
 
