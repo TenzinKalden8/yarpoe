@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #f7f8f4;
+  --color-ink: #192b23;
+  --color-muted: #495a52;
+  --color-forest: #164638;
+  --color-line: #d9e2da;
+  --color-tint: #e5f0e8;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
