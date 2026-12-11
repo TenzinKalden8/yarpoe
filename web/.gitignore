@@ -1,0 +1,13 @@
+/node_modules/
+/.next/
+/out/
+/coverage/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+
+# Local environment and Next.js-generated agent guidance
+/.env
+/.env.*
+!/.env.example
+/AGENTS.md
