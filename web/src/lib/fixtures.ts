@@ -26,6 +26,14 @@ const demonstrationRecords = [
     deadline: "2027-03-12",
   },
   {
+    id: "completed-language-internship",
+    title: "Language Resource Internship",
+    description: "Help prepare language-learning materials for a fictional community library.",
+    organisationName: "Cedar Language Library",
+    type: "internship",
+    deadline: "2026-10-20",
+  },
+  {
     id: "programme-coordinator",
     title: "Programme Coordinator",
     description: "Coordinate workshops, support participants, and help an education team keep its programmes running smoothly.",
