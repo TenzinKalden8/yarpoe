@@ -25,6 +25,15 @@ const indiaCalendar = new Intl.DateTimeFormat("en", {
   timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
+export function activeFirst(listings: readonly PublicOpportunity[], now: Date) {
+  const active: PublicOpportunity[] = [];
+  const expired: PublicOpportunity[] = [];
+  for (const listing of listings) {
+    (isExpired(listing.deadline, now) ? expired : active).push(listing);
+  }
+  return [...active, ...expired];
+}
+
 export function isExpired(deadline: string, now: Date) {
   const parts = Object.fromEntries(indiaCalendar.formatToParts(now).map(({ type, value }) => [type, value]));
   return deadline < `${parts.year}-${parts.month}-${parts.day}`;

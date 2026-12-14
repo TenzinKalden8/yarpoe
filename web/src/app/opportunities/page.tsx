@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DemoNotice, OpportunityCards } from "../../components/listings";
-import { filterOpportunities, publicCatalogue } from "../../lib/discovery";
-import { demonstrationListings } from "../../lib/fixtures";
+import { DemoNotice, DiscoveryUnavailable, OpportunityCards } from "../../components/listings";
+import { filterOpportunities } from "../../lib/discovery";
+import { listOpportunities } from "../../lib/opportunity-data";
 import { opportunityCategories } from "../../lib/opportunity";
 
 export const metadata: Metadata = { title: "Browse opportunities | Yarpoe" };
@@ -14,7 +14,8 @@ export default async function Catalogue({ searchParams }: { searchParams: Search
   const { q, category } = await searchParams;
   const query = typeof q === "string" ? q.slice(0, 120).trim() : "";
   const selected = typeof category === "string" && Object.hasOwn(opportunityCategories, category) ? category : "";
-  const listings = filterOpportunities(publicCatalogue(demonstrationListings), query, selected);
+  const result = await listOpportunities();
+  const listings = result.available ? filterOpportunities(result.value, query, selected) : null;
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
@@ -34,11 +35,15 @@ export default async function Catalogue({ searchParams }: { searchParams: Search
         </label>
         <button type="submit" className="rounded-lg bg-forest px-5 py-2 font-semibold text-white hover:bg-ink">Search</button>
       </form>
-      <div className="my-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{listings.length} {listings.length === 1 ? "result" : "results"}</h2>
-        {(query || selected) && <Link href="/opportunities" className="font-semibold text-forest underline">Clear filters</Link>}
-      </div>
-      {listings.length ? <OpportunityCards listings={listings} now={new Date()} /> : <p className="text-muted">No opportunities match your search.</p>}
+      {listings ? (
+        <>
+          <div className="my-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">{listings.length} {listings.length === 1 ? "result" : "results"}</h2>
+            {(query || selected) && <Link href="/opportunities" className="font-semibold text-forest underline">Clear filters</Link>}
+          </div>
+          {listings.length ? <OpportunityCards listings={listings} now={new Date()} /> : <p className="text-muted">No opportunities match your search.</p>}
+        </>
+      ) : <div className="mt-5"><DiscoveryUnavailable /></div>}
     </main>
   );
 }
