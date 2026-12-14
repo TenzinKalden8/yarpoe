@@ -32,14 +32,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Verify Firestore integration in the emulator
+      - name: Verify Authentication and Firestore integration
         env:
           YARPOE_DATA_SOURCE: emulator
           YARPOE_FIREBASE_PROJECT_ID: demo-yarpoe-web
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8787
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9199
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           npx --yes --package firebase-tools@15.23.0 firebase emulators:exec \
-            --only firestore --project demo-yarpoe-web --config emulator/firebase.ci.json \
+            --only auth,firestore --project demo-yarpoe-web --config emulator/firebase.ci.json \
             'npm run test:integration'

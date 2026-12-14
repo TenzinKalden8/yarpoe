@@ -1,30 +1,9 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { createInterface } from "node:readline";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
+import { startSite } from "./site.ts";
 import { connectSeedFirestore, seedEmulator } from "../../scripts/emulator-data.ts";
-
-async function startSite(t: TestContext, host = process.env.FIRESTORE_EMULATOR_HOST) {
-  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "0"], {
-    env: { ...process.env, FIRESTORE_EMULATOR_HOST: host, NEXT_TELEMETRY_DISABLED: "1" },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const closed = once(child, "close");
-  t.after(async () => {
-    child.kill();
-    await closed;
-  });
-
-  const lines = createInterface({ input: child.stdout });
-  let base: string | undefined;
-  for await (const line of lines) {
-    base ??= line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-    if (base && line.includes("Ready")) return base;
-  }
-  throw new Error("Next.js production server did not become ready.");
-}
 
 async function page(base: string, path: string, status = 200) {
   const response = await fetch(base + path, { signal: AbortSignal.timeout(12000) });
