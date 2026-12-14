@@ -16,13 +16,13 @@ Open [localhost:3000](http://localhost:3000). Fixtures are also the default when
 
 ## Firestore emulator preview
 
-From `web/`, start a dedicated Firestore emulator in one terminal:
+From `web/`, start the dedicated Authentication and Firestore emulators in one terminal:
 
 ```sh
-firebase emulators:start --only firestore --project demo-yarpoe-web --config emulator/firebase.json
+firebase emulators:start --only auth,firestore --project demo-yarpoe-web --config emulator/firebase.json
 ```
 
-The local Emulator UI is at [127.0.0.1:4000](http://127.0.0.1:4000). Both the UI and Firestore bind to loopback.
+The local Emulator UI is at [127.0.0.1:4000](http://127.0.0.1:4000). The UI, Authentication and Firestore all bind to loopback.
 
 From `web/` in a second terminal, seed the emulator and start the site:
 
@@ -30,8 +30,9 @@ From `web/` in a second terminal, seed the emulator and start the site:
 export YARPOE_DATA_SOURCE=emulator
 export YARPOE_FIREBASE_PROJECT_ID=demo-yarpoe-web
 export FIRESTORE_EMULATOR_HOST=127.0.0.1:8787
+export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199
 npm run seed:emulator
-npm run dev
+npm run dev -- --hostname 127.0.0.1
 ```
 
 For local website development, the same settings can go in an ignored `.env.local` based on [.env.example](.env.example). The seed script and integration tests use exported shell variables. Emulator mode requires the exact demo project and a `127.0.0.1` host with a valid port. The checked-in emulator listens on port 8787. No Firebase login, service account key, or live project is involved.
@@ -61,13 +62,41 @@ For the HTTP integration tests, stop any manually started emulator on port 8787 
 YARPOE_DATA_SOURCE=emulator \
 YARPOE_FIREBASE_PROJECT_ID=demo-yarpoe-web \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8787 \
-firebase emulators:exec --only firestore --project demo-yarpoe-web \
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199 \
+firebase emulators:exec --only auth,firestore --project demo-yarpoe-web \
   --config emulator/firebase.ci.json 'npm run test:integration'
 ```
 
-The website CI uses the same emulator command with the pinned Firebase CLI. Authentication, management and live Firebase configuration are outside this milestone.
+The website CI uses the same emulator command with the pinned Firebase CLI. The admin integration test provisions disposable users and exercises sign-in, editor authorization, listing changes, and direct client write denial.
+
+## Local editor dashboard
+
+With the same emulator variables exported in another terminal from `web/`,
+provision a new editor with a fictional email and a password of at least 12 characters:
+
+```sh
+export YARPOE_EDITOR_EMAIL='editor@example.org'
+printf 'Choose a local editor password: '
+IFS= read -rs YARPOE_EDITOR_PASSWORD
+printf '\n'
+YARPOE_EDITOR_PASSWORD="$YARPOE_EDITOR_PASSWORD" npm run provision:editor
+unset YARPOE_EDITOR_PASSWORD YARPOE_EDITOR_EMAIL
+```
+
+Open [127.0.0.1:3000/admin](http://127.0.0.1:3000/admin). Use the same host for the entire session. The provisioning command refuses to grant a role to an existing account. To revoke an editor in the local Emulator UI, set `webEditors/{uid}.active` to `false`. The next protected request rechecks that role. Clear old session records by restarting the disposable emulator.
+
+Firebase verifies passwords against the local Authentication emulator. The server gives approved editors an eight-hour opaque session. The browser stores it in an HTTP-only, SameSite=Strict cookie scoped to `/admin`. Firestore stores only its hash as the session document key. Local HTTP uses a loopback-only exception to the Secure flag. POST forms require an exact loopback Origin match and form encoding. Logout deletes the stored session. The dashboard checks the live editor role on protected reads and inside each write transaction.
+
+Editorial records use the reserved `yarpoe-web-editorial` owner ID. Never use that ID for an Auth user or an organisation approval. Editors cannot manage organisation-owned records. A Firestore transaction writes the opportunity, its publication state, and a server-only audit entry together. Public routes continue to apply the existing field allowlist. Fixture mode has no editor sign-in or mutations. Emulator administration is trusted local development access.
 
 ## Before public launch
 
 - Replace the 100-publication discovery limit with paginated catalogue reads and search that covers eligible listings beyond the first batch.
 - Return HTTP 503 when Firestore is unavailable. Keep the friendly error message and reserve HTTP 404 for listings confirmed unavailable.
+
+### Hosted administration security requirements
+
+- Use a separately approved production Firebase configuration and a least-privilege server identity. Keep the editor roles, session records, audit collection and reserved editorial owner out of client-write paths. Verify the deployed Firestore rules in staging.
+- Require HTTPS and Secure session cookies. Configure an explicit trusted production origin for CSRF checks and verify the policy behind the hosting proxy.
+- Require MFA for editors and rate-limit sign-in and mutation endpoints. Define incident procedures for disabling accounts, removing editor roles and invalidating existing sessions before regranting access.
+- Automate expired-session cleanup and set retention and access controls for audit records. Monitor failed sign-ins and changes to editor access without logging passwords or session tokens.
