@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { DemoNotice, OpportunityCards } from "../components/listings";
-import { publicCatalogue } from "../lib/discovery";
-import { demonstrationListings } from "../lib/fixtures";
+import { DemoNotice, DiscoveryUnavailable, OpportunityCards } from "../components/listings";
+import { listOpportunities } from "../lib/opportunity-data";
 
 export const dynamic = "force-dynamic";
 
-export default function Home() {
+export default async function Home() {
+  const result = await listOpportunities();
   return (
     <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
       <section className="rounded-3xl bg-forest px-6 py-10 text-white sm:px-12 sm:py-16">
@@ -23,7 +23,9 @@ export default function Home() {
       <section aria-labelledby="featured-title" className="mt-10">
         <h2 id="featured-title" className="mb-2 text-2xl font-semibold tracking-tight sm:text-3xl">Example opportunities</h2>
         <DemoNotice />
-        <div className="mt-5"><OpportunityCards listings={publicCatalogue(demonstrationListings)} now={new Date()} /></div>
+        <div className="mt-5">
+          {result.available ? <OpportunityCards listings={result.value} now={new Date()} /> : <DiscoveryUnavailable />}
+        </div>
       </section>
     </main>
   );

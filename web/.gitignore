@@ -5,6 +5,8 @@
 next-env.d.ts
 *.tsbuildinfo
 npm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
 
 # Local environment and Next.js-generated agent guidance
 /.env
