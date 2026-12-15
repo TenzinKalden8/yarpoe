@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { mobileClient, mobileToken, type Fields } from "./mobile-client.ts";
@@ -10,7 +12,7 @@ import { requireEmulatorConfig } from "../../src/lib/deployment-config.mjs";
 import { connectSeedFirestore } from "../../scripts/emulator-data.ts";
 import { startSite } from "./site.ts";
 
-test("editorial lifecycle and mobile clients share one Firestore policy", { timeout: 90000 }, async (t) => {
+test("editorial lifecycle and mobile clients share one Firestore policy", { timeout: 120000 }, async (t) => {
   const { authHost, host, projectId } = requireEmulatorConfig(process.env);
   const db = connectSeedFirestore();
   t.after(() => db.terminate());
@@ -56,6 +58,8 @@ test("editorial lifecycle and mobile clients share one Firestore policy", { time
   }
   await login(editor.email!, password, "http://127.0.0.1:1");
 
+  const createdCutoff = Date.parse((await auth.getUser(editor.uid)).tokensValidAfterTime!);
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, createdCutoff + 1050 - Date.now())));
   const signedIn = await login(editor.email!, password);
   const cookieHeader = signedIn.headers.get("set-cookie")!;
   assert.match(cookieHeader, /HttpOnly/i);
@@ -204,17 +208,104 @@ test("editorial lifecycle and mobile clients share one Firestore policy", { time
   assert.match(afterWithdrawal, />Published<\/dt><dd[^>]*>0<\/dd>/);
   assert.doesNotMatch(await (await request(oldPublicPath, 404)).text(), /Updated Editorial Internship/);
 
-  await role.update({ active: false });
-  await request("/admin", 307, { cookie });
-  await request("/admin/mutate", 403, { cookie, fields: { action: "publish", id } });
+  const newSession = async () => {
+    const response = await login(editor.email!, password);
+    const header = response.headers.get("set-cookie");
+    assert.ok(header, "Fresh editor login issues a session");
+    return header.split(";")[0];
+  };
+  const denySession = async (cookie: string) => {
+    await request("/admin", 307, { cookie });
+    await request(`${path}?preview=1`, 307, { cookie });
+    await request("/admin/mutate", 403, { cookie, fields: { action: "publish", id } });
+  };
+  const other = await newSession();
+  const [racingPublish] = await Promise.all([
+    fetch(base + "/admin/mutate", {
+      method: "POST", headers: { origin: base, cookie }, redirect: "manual",
+      body: new URLSearchParams({ action: "publish", id }), signal: AbortSignal.timeout(10000),
+    }),
+    role.update({ active: false }),
+  ]);
+  assert.ok([303, 403].includes(racingPublish.status));
+  await denySession(cookie);
+  await denySession(other);
   await role.update({ active: true });
+  await denySession(cookie);
+  await denySession(other);
 
-  const sessions = await db.collection("webEditorSessions").where("uid", "==", editor.uid).get();
-  await sessions.docs[0].ref.update({ expiresAt: Date.now() - 1 });
-  await request("/admin", 307, { cookie });
-  await request("/admin/mutate", 403, { cookie, fields: draft });
+  const beforeRecreation = await newSession();
+  if (racingPublish.status === 303) {
+    await assertState("approved", "publish");
+    await request("/admin/mutate", 303, {
+      cookie: beforeRecreation, fields: { action: "withdraw", id, confirm: "withdraw" },
+    });
+  }
+  await role.delete();
+  await role.create({ active: true });
+  await denySession(beforeRecreation);
 
-  const fresh = (await login(editor.email!, password)).headers.get("set-cookie")!.split(";")[0];
+  const sessionRef = (cookie: string) => db.collection("webEditorSessions").doc(
+    createHash("sha256").update(cookie.split("=")[1]).digest("hex"),
+  );
+  const legacy = await newSession();
+  await sessionRef(legacy).set({ uid: editor.uid, expiresAt: Date.now() + 10000 });
+  await denySession(legacy);
+  const malformed = await newSession();
+  await sessionRef(malformed).update({ roleVersion: "invalid" });
+  await denySession(malformed);
+  const expired = await newSession();
+  const expiration = Date.now() - 1000;
+  await sessionRef(expired).update({
+    authTime: Timestamp.fromMillis(Math.floor((expiration - 9 * 3600_000) / 1000) * 1000),
+    createdAt: Timestamp.fromMillis(expiration - 8 * 3600_000), expiresAt: Timestamp.fromMillis(expiration),
+  });
+  await denySession(expired);
+
+  const disabledSession = await newSession();
+  await auth.updateUser(editor.uid, { disabled: true });
+  await denySession(disabledSession);
+  await auth.updateUser(editor.uid, { disabled: false });
+  await denySession(disabledSession);
+
+  const suspended = await newSession();
+  // Role-first suspension remains effective even when nobody makes a request while suspended.
+  await role.update({ active: false });
+  await auth.updateUser(editor.uid, { disabled: true });
+  await auth.updateUser(editor.uid, { disabled: false });
+  await role.update({ active: true });
+  await denySession(suspended);
+
+  const revoked = await newSession();
+  await auth.revokeRefreshTokens(editor.uid);
+  await denySession(revoked);
+  const validAfter = Date.parse((await auth.getUser(editor.uid)).tokensValidAfterTime!);
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, validAfter + 1050 - Date.now())));
+
+  const previous = await newSession();
+  const rotation = await request("/admin/session", 303, {
+    cookie: previous, fields: { action: "login", email: editor.email!, password },
+  });
+  const fresh = rotation.headers.get("set-cookie")!.split(";")[0];
+  await denySession(previous);
+  await request("/admin", 200, { cookie: fresh });
+
+  const offlineAuth = createServer((_, response) => response.writeHead(503).end());
+  offlineAuth.listen(0, "127.0.0.1");
+  await once(offlineAuth, "listening");
+  t.after(() => { offlineAuth.close(); offlineAuth.closeAllConnections(); });
+  const address = offlineAuth.address();
+  assert.ok(address && typeof address === "object");
+  const offlineSite = await startSite(t, undefined, { FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${address.port}` });
+  const privatePage = await fetch(offlineSite + "/admin", { headers: { cookie: fresh }, redirect: "manual" });
+  assert.equal(privatePage.status, 307);
+  assert.match(privatePage.headers.get("location") ?? "", /unavailable=1/);
+  const offlineLogin = await fetch(offlineSite + "/admin/session", {
+    method: "POST", headers: { origin: offlineSite }, redirect: "manual",
+    body: new URLSearchParams({ action: "login", email: editor.email!, password }),
+  });
+  assert.equal(offlineLogin.status, 503);
+
   const loggedOut = await request("/admin/session", 303, { cookie: fresh, fields: { action: "logout" } });
   assert.match(loggedOut.headers.get("set-cookie") ?? "", /Max-Age=0/i);
   await request("/admin", 307, { cookie: fresh });

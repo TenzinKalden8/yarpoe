@@ -1,12 +1,13 @@
 import { adminEnabled } from "../../../lib/admin-session";
 
-export default async function AdminLogin({ searchParams }: { searchParams: Promise<{ failed?: string }> }) {
-  const { failed } = await searchParams;
+export default async function AdminLogin({ searchParams }: { searchParams: Promise<{ failed?: string; unavailable?: string }> }) {
+  const { failed, unavailable } = await searchParams;
   return (
     <section className="max-w-md space-y-4 rounded-2xl border border-line bg-white p-6">
       <h1 className="text-3xl font-semibold">Editor sign in</h1>
       {adminEnabled() ? (
         <form method="post" action="/admin/session" className="space-y-4">
+          {unavailable && <p role="alert" className="text-red-800">Authentication is temporarily unavailable. Try again shortly.</p>}
           {failed && <p role="alert" className="text-red-800">Sign-in failed. Check your credentials and editor access.</p>}
           <input type="hidden" name="action" value="login" />
           <label className="block font-medium">Email

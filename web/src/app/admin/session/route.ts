@@ -22,10 +22,9 @@ export async function POST(request: NextRequest) {
     }
     if (form.get("action") !== "login") return new Response("Invalid request.", { status: 400 });
 
-    const token = await startEditorSession(form.get("email")?.trim() ?? "", form.get("password") ?? "");
+    const token = await startEditorSession(form.get("email")?.trim() ?? "", form.get("password") ?? "", oldToken);
     if (!token) return NextResponse.redirect(new URL("/admin/login?failed=1", origin), 303);
 
-    await endEditorSession(oldToken);
     const response = NextResponse.redirect(new URL("/admin", origin), 303);
     response.cookies.set(sessionCookie, token, { ...cookieOptions, maxAge: sessionSeconds });
     return response;

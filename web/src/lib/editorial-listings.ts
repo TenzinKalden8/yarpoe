@@ -1,7 +1,7 @@
 import "server-only";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { editorialOwner, isEditorialId } from "./admin-policy";
-import { verifyEditor } from "./admin-session";
+import { checkEditorAccount, readAsEditor, verifyEditor } from "./admin-session";
 import { getEmulatorFirestore } from "./firebase-admin";
 import { toPublicOpportunity, type PublicOpportunity } from "./opportunity";
 
@@ -22,29 +22,33 @@ function editorialRecord(id: string, opportunity: FirebaseFirestore.DocumentData
 }
 
 export async function listEditorialListings() {
-  const db = getEmulatorFirestore();
-  const result: EditorialListing[] = [];
-  const query = db.collection("opportunities").where("ownerUid", "==", editorialOwner)
-    .orderBy(FieldPath.documentId()).limit(100);
-  let page = await query.get();
-  while (!page.empty) {
-    const publications = await db.getAll(...page.docs.map(({ id }) => db.collection("webPublications").doc(id)));
-    const byId = new Map(publications.map((doc) => [doc.id, doc.data()]));
-    for (const doc of page.docs) {
-      const listing = editorialRecord(doc.id, doc.data(), byId.get(doc.id));
-      if (listing) result.push(listing);
+  return readAsEditor(async (tx) => {
+    const db = getEmulatorFirestore();
+    const result: EditorialListing[] = [];
+    const query = db.collection("opportunities").where("ownerUid", "==", editorialOwner)
+      .orderBy(FieldPath.documentId()).limit(100);
+    let page = await tx.get(query);
+    while (!page.empty) {
+      const publications = await tx.getAll(...page.docs.map(({ id }) => db.collection("webPublications").doc(id)));
+      const byId = new Map(publications.map((doc) => [doc.id, doc.data()]));
+      for (const doc of page.docs) {
+        const listing = editorialRecord(doc.id, doc.data(), byId.get(doc.id));
+        if (listing) result.push(listing);
+      }
+      if (page.size < 100) break;
+      page = await tx.get(query.startAfter(page.docs[page.docs.length - 1]));
     }
-    if (page.size < 100) break;
-    page = await query.startAfter(page.docs[page.docs.length - 1]).get();
-  }
-  return result;
+    return result;
+  });
 }
 
 export async function getEditorialListing(id: string) {
-  if (!isEditorialId(id)) return null;
-  const db = getEmulatorFirestore();
-  const [opportunity, publication] = await db.getAll(db.collection("opportunities").doc(id), db.collection("webPublications").doc(id));
-  return editorialRecord(id, opportunity.data(), publication.data());
+  return readAsEditor(async (tx) => {
+    if (!isEditorialId(id)) return null;
+    const db = getEmulatorFirestore();
+    const [opportunity, publication] = await tx.getAll(db.collection("opportunities").doc(id), db.collection("webPublications").doc(id));
+    return editorialRecord(id, opportunity.data(), publication.data());
+  });
 }
 
 function listingFields(id: string, form: URLSearchParams) {
@@ -63,9 +67,12 @@ export async function mutateListing(token: string | undefined, form: URLSearchPa
   const db = getEmulatorFirestore();
   const id = action === "create" ? db.collection("opportunities").doc().id : form.get("id") ?? "";
 
+  const session = await checkEditorAccount(token);
+  if (!session) return { status: 403 } as const;
+
   return db.runTransaction(async (tx) => {
-    const uid = await verifyEditor(token, (ref) => tx.get(ref));
-    if (!uid) return { status: 403 } as const;
+    if (!await verifyEditor(tx, session)) return { status: 403 } as const;
+    const { uid } = session;
     if (!isEditorialId(id) || (action !== "create" && action !== "edit" && action !== "publish" && action !== "withdraw")) {
       return { status: 400 } as const;
     }
@@ -93,6 +100,7 @@ export async function mutateListing(token: string | undefined, form: URLSearchPa
       applicationUrl: fields.applicationUrl, published: status === "approved",
     };
     const metadata = { status, sourceName: fields.sourceName, sourceUrl: fields.sourceUrl };
+    if (session.expiresAt.toMillis() <= Date.now()) return { status: 403 } as const;
     if (action === "create") {
       tx.create(opportunity, canonical);
       tx.create(publication, metadata);
