@@ -39,7 +39,7 @@ export default async function EditorialListing({ params, searchParams }: Props) 
       {confirming ? (
         <section aria-labelledby="confirm-withdraw" className="space-y-4 rounded-2xl border border-red-200 bg-white p-6">
           <h2 id="confirm-withdraw" className="text-xl font-semibold">Withdraw {fields.title}?</h2>
-          <p className="text-muted">The opportunity will disappear from the public catalogue, and its public link will stop working. You can publish it again later.</p>
+          <p className="text-muted">The opportunity will disappear from the website and mobile catalogues, and its public link will stop working. You can publish it again later.</p>
           <form method="post" action="/admin/mutate" className="flex flex-wrap gap-3">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="confirm" value="withdraw" />

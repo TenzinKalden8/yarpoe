@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
+import { mobileClient, mobileToken, type Fields } from "./mobile-client.ts";
 import { editorialOwner } from "../../src/lib/admin-policy.ts";
 import { requireEmulatorConfig } from "../../src/lib/deployment-config.mjs";
 import { connectSeedFirestore } from "../../scripts/emulator-data.ts";
 import { startSite } from "./site.ts";
 
-test("editor session and editorial lifecycle are enforced by the server", { timeout: 60000 }, async (t) => {
+test("editorial lifecycle and mobile clients share one Firestore policy", { timeout: 90000 }, async (t) => {
   const { authHost, host, projectId } = requireEmulatorConfig(process.env);
   const db = connectSeedFirestore();
   t.after(() => db.terminate());
@@ -104,31 +106,83 @@ test("editor session and editorial lifecycle are enforced by the server", { time
   const signedOutPreview = await request(`${path}?preview=1`, 307);
   assert.match(signedOutPreview.headers.get("location") ?? "", /\/admin\/login$/);
   assert.doesNotMatch(await signedOutPreview.text(), /Editorial Internship|editorial-apply/);
-  const memberSignIn = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: member.email, password, returnSecureToken: true }),
-  });
-  assert.equal(memberSignIn.status, 200);
-  const { idToken } = await memberSignIn.json();
-  for (const [document, fields] of [
-    [`opportunities/${id}`, { published: { booleanValue: true } }],
-    [`webEditors/${member.uid}`, { active: { booleanValue: true } }],
-  ] as const) {
-    const clientWrite = await fetch(`http://${host}/v1/projects/${projectId}/databases/(default)/documents/${document}`, {
-      method: "PATCH", headers: { authorization: `Bearer ${idToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ fields }),
-    });
-    assert.equal(clientWrite.status, 403);
+  const approved = mobileClient(host, projectId, await mobileToken(authHost, member.email!, password));
+  const seeker = mobileClient(host, projectId, await mobileToken(authHost, `seeker-${member.uid}@example.org`, password, true));
+  const anonymous = mobileClient(host, projectId);
+  const editorClient = mobileClient(host, projectId, await mobileToken(authHost, editor.email!, password));
+  const reserved = await auth.createUser({ uid: editorialOwner, email: "reserved-owner@example.org", password });
+  await db.collection("organisations").doc(reserved.uid).set({ name: draft.organisationName });
+  const reservedClient = mobileClient(host, projectId, await mobileToken(authHost, reserved.email!, password));
+
+  const editorialFields: Fields = JSON.parse(await readFile(
+    new URL("../../../tests/shared-firestore/editorial-fields.json", import.meta.url), "utf8",
+  ));
+  const editorialPath = `opportunities/${id}`;
+  const ownerFields = {
+    ...editorialFields,
+    ownerUid: { stringValue: member.uid },
+    organisationName: { stringValue: "Approved Organisation" },
+  };
+  const ownedPath = `opportunities/${owned.id}`;
+  const published = { booleanValue: true };
+  const names = (docs: { name: string }[]) => docs.map(({ name }) => name.split("/").at(-1));
+  async function assertMobileVisibility(visible: boolean) {
+    const docs = await seeker.query("published", published);
+    assert.equal(names(docs).includes(id), visible);
+    return seeker.get(editorialPath, visible ? 200 : 403);
   }
+
+  await assertMobileVisibility(false);
+  await anonymous.query("published", published, 403);
+  await anonymous.get(editorialPath, 403);
+  await anonymous.write(ownedPath, ownerFields, 403);
+  await seeker.write("opportunities/unapproved-create", ownerFields, 403);
+
+  const second = await auth.createUser({ email: `second-${member.uid}@example.org`, password });
+  const unapproved = mobileClient(host, projectId, await mobileToken(authHost, second.email!, password));
+  const secondFields = { ...ownerFields, ownerUid: { stringValue: second.uid } };
+  await unapproved.write("opportunities/second-listing", secondFields, 403);
+  await db.collection("organisations").doc(second.uid).set({ name: "Approved Organisation" });
+  await approved.write(ownedPath, { ...ownerFields, published: { booleanValue: false } }, 200);
+  assert.ok(names(await approved.query("ownerUid", { stringValue: member.uid })).includes(owned.id));
+  await approved.write(ownedPath, ownerFields, 200);
+  assert.ok(names(await seeker.query("published", published)).includes(owned.id));
+  await unapproved.write(ownedPath, secondFields, 403);
+  await approved.write(ownedPath, { ...ownerFields, published: { booleanValue: false } }, 200);
+  await approved.write("opportunities/forged-editorial", editorialFields, 403);
+  await reservedClient.write("opportunities/reserved-owner", editorialFields, 403);
+  await reservedClient.get(`organisations/${reserved.uid}`, 403);
+  await approved.get(`organisations/${member.uid}`, 200);
+  await seeker.get(`organisations/${member.uid}`, 403);
+  await approved.write(`organisations/${member.uid}`, { name: { stringValue: "Self-approved" } }, 403);
+  for (const client of [approved, reservedClient, editorClient]) {
+    await client.write(editorialPath, editorialFields, 403);
+  }
+
+  const audit = (await db.collection("webEditorialAudit").where("opportunityId", "==", id).get()).docs[0];
+  const digest = createHash("sha256").update(cookie.split("=")[1]).digest("hex");
+  for (const document of [publication.path, role.path, `webEditorSessions/${digest}`, audit.ref.path]) {
+    for (const client of [anonymous, seeker, approved, editorClient]) {
+      await client.get(document, 403);
+      await client.write(document, { active: { booleanValue: true } }, 403);
+    }
+  }
+  // The approval record's existence must not grant this reserved Auth UID private owner reads.
+  await reservedClient.get(editorialPath, 403);
+  await reservedClient.query("ownerUid", { stringValue: editorialOwner }, 403);
 
   assert.match(await (await request(`${path}?preview=1`, 200, { cookie })).text(), /Editorial Internship/);
   await readPublic(id, 404);
   assert.doesNotMatch(await (await request("/opportunities", 200)).text(), /Editorial Internship/);
   await request("/admin/mutate", 303, { cookie, fields: { action: "publish", id } });
   await assertState("approved", "publish");
-  const published = await readPublic(id, 200);
-  assert.match(published, /Editorial Internship/);
-  assert.ok(!published.includes(editor.uid) && !published.includes(editorialOwner) && !published.includes("editorUid"));
+  const mobileRecord = await (await assertMobileVisibility(true)).json();
+  assert.deepEqual(mobileRecord.fields, editorialFields);
+  await anonymous.get(editorialPath, 403);
+  assert.match(await (await request("/opportunities", 200)).text(), /Editorial Internship/);
+  const publishedHtml = await readPublic(id, 200);
+  assert.match(publishedHtml, /Editorial Internship/);
+  assert.ok(!publishedHtml.includes(editor.uid) && !publishedHtml.includes(editorialOwner) && !publishedHtml.includes("editorUid"));
   await request("/admin/mutate", 303, { cookie, fields: { ...draft, action: "edit", id, title: "Updated Editorial Internship" } });
   await assertState("approved", "edit");
   assert.match(await readPublic(id, 200), /Updated Editorial Internship/);
@@ -142,6 +196,8 @@ test("editor session and editorial lifecycle are enforced by the server", { time
   });
   assert.match(withdrawn.headers.get("location") ?? "", /\/admin\?notice=withdrawn$/);
   await assertState("withdrawn", "withdraw");
+  await assertMobileVisibility(false);
+  assert.doesNotMatch(await (await request("/opportunities", 200)).text(), /Updated Editorial Internship/);
   const afterWithdrawal = await (await request("/admin?notice=withdrawn", 200, { cookie })).text();
   assert.match(afterWithdrawal, /Opportunity withdrawn/);
   assert.match(afterWithdrawal, />Withdrawn<\/dt><dd[^>]*>1<\/dd>/);
