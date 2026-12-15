@@ -11,6 +11,7 @@ import { editorialOwner } from "../../src/lib/admin-policy.ts";
 import { requireEmulatorConfig } from "../../src/lib/deployment-config.mjs";
 import { connectSeedFirestore } from "../../scripts/emulator-data.ts";
 import { startSite } from "./site.ts";
+import { startAuthGate } from "./auth-gate.ts";
 
 test("editorial lifecycle and mobile clients share one Firestore policy", { timeout: 120000 }, async (t) => {
   const { authHost, host, projectId } = requireEmulatorConfig(process.env);
@@ -220,27 +221,59 @@ test("editorial lifecycle and mobile clients share one Firestore policy", { time
     await request("/admin/mutate", 403, { cookie, fields: { action: "publish", id } });
   };
   const other = await newSession();
-  const [racingPublish] = await Promise.all([
-    fetch(base + "/admin/mutate", {
-      method: "POST", headers: { origin: base, cookie }, redirect: "manual",
-      body: new URLSearchParams({ action: "publish", id }), signal: AbortSignal.timeout(10000),
-    }),
-    role.update({ active: false }),
-  ]);
-  assert.ok([303, 403].includes(racingPublish.status));
-  await denySession(cookie);
-  await denySession(other);
-  await role.update({ active: true });
+  const auditQuery = db.collection("webEditorialAudit").where("opportunityId", "==", id);
+  const [listingBefore, publicationBefore] = await db.getAll(canonical, publication);
+  const auditData = async () => (await auditQuery.get()).docs.map((doc) => [doc.id, doc.data()]);
+  const auditBefore = await auditData();
+
+  const authGate = await startAuthGate(t, authHost);
+  const gatedSite = await startSite(t, undefined, { FIREBASE_AUTH_EMULATOR_HOST: authGate.host });
+  const lookup = authGate.pause("accounts:lookup");
+  const racingPublish = fetch(gatedSite + "/admin/mutate", {
+    method: "POST", headers: { origin: gatedSite, cookie }, redirect: "manual",
+    body: new URLSearchParams({ action: "publish", id }), signal: AbortSignal.timeout(20_000),
+  });
+  try {
+    // The mutation has loaded its session and is awaiting the Auth lookup.
+    // Release that lookup only after both role changes have committed.
+    await lookup.waitFor(racingPublish);
+    await role.update({ active: false });
+    await role.update({ active: true });
+  } finally {
+    lookup.release();
+  }
+  assert.equal((await racingPublish).status, 403);
+
+  const [listingAfter, publicationAfter] = await db.getAll(canonical, publication);
+  assert.equal(listingAfter.get("published"), false);
+  assert.equal(publicationAfter.get("status"), "withdrawn");
+  assert.deepEqual(listingAfter.data(), listingBefore.data());
+  assert.deepEqual(publicationAfter.data(), publicationBefore.data());
+  assert.ok(listingAfter.updateTime?.isEqual(listingBefore.updateTime!));
+  assert.ok(publicationAfter.updateTime?.isEqual(publicationBefore.updateTime!));
+  assert.deepEqual(await auditData(), auditBefore);
   await denySession(cookie);
   await denySession(other);
 
-  const beforeRecreation = await newSession();
-  if (racingPublish.status === 303) {
-    await assertState("approved", "publish");
-    await request("/admin/mutate", 303, {
-      cookie: beforeRecreation, fields: { action: "withdraw", id, confirm: "withdraw" },
-    });
+  const passwordCheck = authGate.pause("accounts:signInWithPassword");
+  const racingLogin = fetch(gatedSite + "/admin/session", {
+    method: "POST", headers: { origin: gatedSite }, redirect: "manual",
+    body: new URLSearchParams({ action: "login", email: editor.email!, password }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  try {
+    // Firebase has authenticated the credentials, but the site has yet to read the editor role.
+    await passwordCheck.waitFor(racingLogin);
+    await role.update({ active: false });
+  } finally {
+    passwordCheck.release();
   }
+  const rejectedLogin = await racingLogin;
+  assert.equal(rejectedLogin.status, 303);
+  assert.match(rejectedLogin.headers.get("location") ?? "", /failed=1$/);
+  assert.equal(rejectedLogin.headers.get("set-cookie"), null);
+  await role.update({ active: true });
+  const beforeRecreation = await newSession();
   await role.delete();
   await role.create({ active: true });
   await denySession(beforeRecreation);

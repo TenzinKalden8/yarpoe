@@ -137,3 +137,17 @@ immediately. Auth and Firestore cannot share a transaction. For publication,
 Firestore orders role revocation and the write transaction by commit. A write
 that commits first remains published and audited. Auth-only changes racing an
 already checked request do not carry the same transactional guarantee.
+
+### Authentication freshness before hosted sign-in
+
+Session creation verifies the Firebase credential and reads the active role in
+a Firestore transaction. If Firebase authenticates the editor before revocation
+and the session transaction runs after restoration, current emulator sign-in
+can attach that authentication to the newly restored role. Previously issued
+sessions remain invalid because they carry an older role version.
+
+Before enabling hosted sign-in, require fresh Firebase authentication with MFA
+after the current role grant or restoration. Compare the verified Firebase
+`auth_time` against the role's `updateTime` inside the session creation
+transaction and reject same-second ties. A token refresh updates issuance time
+without proving fresh authentication. Verify this ordering in staging.
