@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 import type { TestContext } from "node:test";
 
 export async function startSite(t: TestContext, host = process.env.FIRESTORE_EMULATOR_HOST, overrides: Readonly<Record<string, string | undefined>> = {}) {
-  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "0"], {
+  const child = spawn(process.execPath, ["scripts/next-server.mjs", "start", "-H", "127.0.0.1", "-p", "0"], {
     env: { ...process.env, FIRESTORE_EMULATOR_HOST: host, NEXT_TELEMETRY_DISABLED: "1", ...overrides },
     stdio: ["ignore", "pipe", "inherit"],
   });

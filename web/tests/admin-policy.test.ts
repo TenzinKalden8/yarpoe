@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isAdminPost } from "../src/lib/admin-policy.ts";
-import { requireAuthEmulatorConfig } from "../src/lib/emulator-config.ts";
+import { requireEmulatorConfig } from "../src/lib/deployment-config.mjs";
 
 test("admin form requests require a matching loopback origin and form encoding", () => {
   const headers = new Headers({
@@ -19,14 +19,14 @@ test("admin form requests require a matching loopback origin and form encoding",
 
 test("Auth requires the demo project and both loopback emulator addresses", () => {
   const env = {
-    YARPOE_DATA_SOURCE: "emulator", YARPOE_FIREBASE_PROJECT_ID: "demo-yarpoe-web",
+    YARPOE_ENVIRONMENT: "local", YARPOE_DATA_SOURCE: "emulator", YARPOE_FIREBASE_PROJECT_ID: "demo-yarpoe-web",
     FIRESTORE_EMULATOR_HOST: "127.0.0.1:8787", FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9199",
   };
-  assert.equal(requireAuthEmulatorConfig(env).authHost, env.FIREBASE_AUTH_EMULATOR_HOST);
+  assert.equal(requireEmulatorConfig(env).authHost, env.FIREBASE_AUTH_EMULATOR_HOST);
   for (const overrides of [
     { FIREBASE_AUTH_EMULATOR_HOST: undefined }, { FIREBASE_AUTH_EMULATOR_HOST: "localhost:9199" },
     { FIRESTORE_EMULATOR_HOST: undefined }, { YARPOE_DATA_SOURCE: "fixtures" },
   ]) {
-    assert.throws(() => requireAuthEmulatorConfig({ ...env, ...overrides }));
+    assert.throws(() => requireEmulatorConfig({ ...env, ...overrides }));
   }
 });

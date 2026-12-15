@@ -1,9 +1,10 @@
 import { getAuth } from "firebase-admin/auth";
-import { requireAuthEmulatorConfig } from "../src/lib/emulator-config.ts";
+import { requireEmulatorConfig } from "../src/lib/deployment-config.mjs";
 import { connectSeedFirestore } from "./emulator-data.ts";
 
+requireEmulatorConfig(process.env);
+
 async function provision() {
-  requireAuthEmulatorConfig(process.env);
   const email = process.env.YARPOE_EDITOR_EMAIL?.trim();
   const password = process.env.YARPOE_EDITOR_PASSWORD;
   if (!email || !password || password.length < 12 || password.length > 1024) {

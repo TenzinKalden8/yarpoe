@@ -2,6 +2,7 @@ import "server-only";
 import { Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { cache } from "react";
 import { findPublicOpportunity, publicCatalogue } from "./discovery";
+import { readDeploymentConfig } from "./deployment-config.mjs";
 import { getEmulatorFirestore } from "./firebase-admin";
 import { demonstrationListings } from "./fixtures";
 import { toPublicOpportunity, type PublicOpportunity } from "./opportunity";
@@ -12,9 +13,8 @@ const readTimeoutMs = 5000;
 type DataResult<T> = { available: true; value: T } | { available: false };
 
 async function read<T>(fixtures: () => T, emulator: () => Promise<T>): Promise<DataResult<T>> {
-  const mode = process.env.YARPOE_DATA_SOURCE ?? "fixtures";
+  const { mode } = readDeploymentConfig(process.env);
   if (mode === "fixtures") return { available: true, value: fixtures() };
-  if (mode !== "emulator") return { available: false };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

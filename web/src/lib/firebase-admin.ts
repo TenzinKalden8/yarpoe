@@ -1,7 +1,7 @@
 import "server-only";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { initializeFirestore, type Firestore } from "firebase-admin/firestore";
-import { requireEmulatorConfig } from "./emulator-config";
+import { requireEmulatorConfig } from "./deployment-config.mjs";
 
 let connection: { host: string; db: Firestore } | undefined;
 
