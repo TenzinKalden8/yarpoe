@@ -9,10 +9,11 @@ From the repository root:
 ```sh
 cd web
 npm ci
-YARPOE_DATA_SOURCE=fixtures npm run dev
+cp -n .env.example .env.local
+npm run dev -- --hostname 127.0.0.1
 ```
 
-Open [localhost:3000](http://localhost:3000). Fixtures are also the default when the mode is unset.
+Open [127.0.0.1:3000](http://127.0.0.1:3000). If you already have a `.env.local`, update it with the example settings instead of overwriting it.
 
 ## Firestore emulator preview
 
@@ -27,6 +28,7 @@ The local Emulator UI is at [127.0.0.1:4000](http://127.0.0.1:4000). The UI, Aut
 From `web/` in a second terminal, seed the emulator and start the site:
 
 ```sh
+export YARPOE_ENVIRONMENT=local
 export YARPOE_DATA_SOURCE=emulator
 export YARPOE_FIREBASE_PROJECT_ID=demo-yarpoe-web
 export FIRESTORE_EMULATOR_HOST=127.0.0.1:8787
@@ -35,13 +37,26 @@ npm run seed:emulator
 npm run dev -- --hostname 127.0.0.1
 ```
 
-For local website development, the same settings can go in an ignored `.env.local` based on [.env.example](.env.example). The seed script and integration tests use exported shell variables. Emulator mode requires the exact demo project and a `127.0.0.1` host with a valid port. The checked-in emulator listens on port 8787. No Firebase login, service account key, or live project is involved.
+For local website development, the same settings can go in an ignored `.env.local` based on [.env.example](.env.example). The seed script and integration tests use exported shell variables. Emulator mode requires the exact demo project and a `127.0.0.1` host with a valid port for both emulators. Remove any Firebase app configuration or service account overrides from the local environment. The checked-in emulator listens on port 8787. No Firebase login, service account key, or live project is involved.
+
+## Deployment configuration
+
+Both `YARPOE_ENVIRONMENT` and `YARPOE_DATA_SOURCE` are required. Use `local` with
+`fixtures` or `emulator`. Fixture mode requires Firebase project and emulator
+settings to be unset. Next.js validates settings before dev, build and start.
+A local `npm run build` and `npm run start` use the same `local` environment
+setting even though Next.js uses `NODE_ENV=production`.
+
+Use `YARPOE_ENVIRONMENT=hosted` for every hosted environment, including previews.
+Hosted builds and starts are blocked until a live connector is implemented.
+Vercel and Cloud Run runtime signals also block copied local settings. Local
+fixture mode has no admin access. All routes retain `noindex`.
 
 ## How public reads work
 
 The Admin SDK runs on the server and bypasses Firestore Security Rules. Yarpoe therefore treats a listing as public only when the canonical opportunity is published and a valid matching web publication is approved. It converts Firestore Timestamps to UTC calendar dates and sends only the fields in the [public data contract](../docs/web-data-contract.md). The site checks expiry against the current date in India and hides application links after the deadline day.
 
-Discovery queries at most 100 approved companion documents and batch-reads their canonical listings. Search runs over that bounded set. Direct detail URLs look up their own record and return HTTP 404 for unavailable listings. Each request reads current data, so withdrawal takes effect on subsequent requests. The homepage and catalogue show a generic availability message on configuration errors, timeouts, or database failures. Details show the same message for a read failure and reserve 404 for records confirmed unavailable. The availability view currently returns HTTP 200. An emulator failure never switches the site to fixtures.
+Discovery queries at most 100 approved companion documents and batch-reads their canonical listings. Search runs over that bounded set. Direct detail URLs look up their own record and return HTTP 404 for unavailable listings. Each request reads current data, so withdrawal takes effect on subsequent requests. The homepage and catalogue show a generic availability message on timeouts or database failures. Details show the same message for a read failure and reserve 404 for records confirmed unavailable. The availability view currently returns HTTP 200. An emulator failure never switches the site to fixtures.
 
 Firebase Admin is pinned in the lockfile. Its transitive `@firebase/database-types` dependency is pinned to the Node 22-compatible release used by the SDK’s other database dependency.
 
@@ -50,6 +65,8 @@ Firebase Admin is pinned in the lockfile. Its transitive `@firebase/database-typ
 From `web/`:
 
 ```sh
+export YARPOE_ENVIRONMENT=local
+export YARPOE_DATA_SOURCE=fixtures
 npm run lint
 npm run typecheck
 npm test
@@ -59,12 +76,13 @@ npm run build
 For the HTTP integration tests, stop any manually started emulator on port 8787 before running the isolated test suite. The tests seed synthetic data, start the built Next.js site, and withdraw a listing during the run.
 
 ```sh
+YARPOE_ENVIRONMENT=local \
 YARPOE_DATA_SOURCE=emulator \
 YARPOE_FIREBASE_PROJECT_ID=demo-yarpoe-web \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8787 \
 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199 \
 firebase emulators:exec --only auth,firestore --project demo-yarpoe-web \
-  --config emulator/firebase.ci.json 'npm run test:integration'
+  --config emulator/firebase.ci.json 'env -u FIREBASE_CONFIG -u GOOGLE_APPLICATION_CREDENTIALS npm run test:integration'
 ```
 
 The website CI uses the same emulator command with the pinned Firebase CLI. The admin integration test provisions disposable users and exercises sign-in, editor authorization, listing changes, and direct client write denial.

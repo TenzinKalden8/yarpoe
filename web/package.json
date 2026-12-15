@@ -7,9 +7,9 @@
     "node": ">=22.17.1 <23"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/next-server.mjs dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/next-server.mjs start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/*.test.ts",

@@ -4,12 +4,12 @@ import type { DocumentReference, DocumentSnapshot } from "firebase-admin/firesto
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { sessionCookie, sessionSeconds } from "./admin-policy";
-import { requireAuthEmulatorConfig } from "./emulator-config";
+import { requireEmulatorConfig } from "./deployment-config.mjs";
 import { getEmulatorFirestore } from "./firebase-admin";
 
 export function adminEnabled() {
   try {
-    requireAuthEmulatorConfig(process.env);
+    requireEmulatorConfig(process.env);
     return true;
   } catch {
     return false;
@@ -50,7 +50,7 @@ export async function requireEditor() {
 }
 
 export async function startEditorSession(email: string, password: string) {
-  const { authHost } = requireAuthEmulatorConfig(process.env);
+  const { authHost } = requireEmulatorConfig(process.env);
   if (!email || email.length > 254 || !password || password.length > 1024) return null;
   const response = await fetch(
     `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,

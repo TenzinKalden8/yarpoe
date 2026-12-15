@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { initializeFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
-import { requireEmulatorConfig } from "../src/lib/emulator-config.ts";
+import { requireEmulatorConfig } from "../src/lib/deployment-config.mjs";
 
 export function connectSeedFirestore() {
   const { projectId } = requireEmulatorConfig(process.env);

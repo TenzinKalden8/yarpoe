@@ -4,12 +4,12 @@ import { getAuth } from "firebase-admin/auth";
 import { Timestamp } from "firebase-admin/firestore";
 import { test } from "node:test";
 import { editorialOwner } from "../../src/lib/admin-policy.ts";
-import { requireAuthEmulatorConfig } from "../../src/lib/emulator-config.ts";
+import { requireEmulatorConfig } from "../../src/lib/deployment-config.mjs";
 import { connectSeedFirestore } from "../../scripts/emulator-data.ts";
 import { startSite } from "./site.ts";
 
 test("editor session and editorial lifecycle are enforced by the server", { timeout: 60000 }, async (t) => {
-  const { authHost, host, projectId } = requireAuthEmulatorConfig(process.env);
+  const { authHost, host, projectId } = requireEmulatorConfig(process.env);
   const db = connectSeedFirestore();
   t.after(() => db.terminate());
   const auth = getAuth();
@@ -164,7 +164,15 @@ test("editor session and editorial lifecycle are enforced by the server", { time
   await request("/admin", 307, { cookie: fresh });
   await readPublic(id, 404);
 
-  const fixtureBase = await startSite(t, undefined, { YARPOE_DATA_SOURCE: "fixtures" });
+  const fixtureBase = await startSite(t, undefined, {
+    YARPOE_DATA_SOURCE: "fixtures",
+    YARPOE_FIREBASE_PROJECT_ID: "",
+    GCLOUD_PROJECT: "",
+    GOOGLE_CLOUD_PROJECT: "",
+    GCP_PROJECT: "",
+    FIRESTORE_EMULATOR_HOST: "",
+    FIREBASE_AUTH_EMULATOR_HOST: "",
+  });
   const disabled = await fetch(fixtureBase + "/admin/mutate", {
     method: "POST", headers: { origin: fixtureBase, cookie: fresh }, body: new URLSearchParams(draft),
   });
