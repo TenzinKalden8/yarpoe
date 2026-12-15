@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Deadline } from "../../../../components/listings";
-import { requireEditor } from "../../../../lib/admin-session";
 import { getEditorialListing } from "../../../../lib/editorial-listings";
 import { opportunityCategories } from "../../../../lib/opportunity";
 import { OperationFeedback, PublicationControl, secondaryButton, StatusBadge, withdrawButton } from "../../listing-controls";
@@ -13,7 +12,6 @@ type Props = {
 };
 
 export default async function EditorialListing({ params, searchParams }: Props) {
-  await requireEditor();
   const { id } = await params;
   const [listing, { preview, withdraw, from, notice }] = await Promise.all([getEditorialListing(id), searchParams]);
   if (!listing) notFound();

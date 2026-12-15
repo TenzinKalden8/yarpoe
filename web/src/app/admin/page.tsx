@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { requireEditor } from "../../lib/admin-session";
 import { listEditorialListings } from "../../lib/editorial-listings";
 import { Deadline } from "../../components/listings";
 import { OperationFeedback, PublicationControl, secondaryButton, StatusBadge } from "./listing-controls";
 import { ListingForm } from "./listing-form";
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
-  await requireEditor();
   const [listings, { notice }] = await Promise.all([listEditorialListings(), searchParams]);
   const now = new Date();
   const counts = { approved: 0, draft: 0, withdrawn: 0 };

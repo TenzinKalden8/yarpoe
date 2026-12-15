@@ -118,3 +118,22 @@ Editorial records use the reserved `yarpoe-web-editorial` owner ID. Never use th
 - Require HTTPS and Secure session cookies. Configure an explicit trusted production origin for CSRF checks and verify the policy behind the hosting proxy.
 - Require MFA for editors and rate-limit sign-in and mutation endpoints. Define incident procedures for disabling accounts, removing editor roles and invalidating existing sessions before regranting access.
 - Automate expired-session cleanup and set retention and access controls for audit records. Monitor failed sign-ins and changes to editor access without logging passwords or session tokens.
+
+## Editor suspension and restoration
+
+Use the local emulator UI to set the editor's `webEditors/{uid}.active` field to
+`false` first. Then disable the Firebase Auth account and revoke its refresh
+tokens when suspending credentials. A change to the role document invalidates
+every existing site session, including after role restoration or document
+recreation. Restore the account first and set the role to active last. Ask the
+editor to sign in again. Legacy sessions require a fresh login.
+
+The server checks Firebase account status and the credential-validity timestamp
+on protected requests. Authentication in the cutoff second is rejected to avoid
+ambiguity. A freshly created or reset account may need to wait a second before
+signing in. An Auth-only disable and re-enable can leave no changed credential
+timestamp in the emulator. Use the role-first procedure even when re-enabling
+immediately. Auth and Firestore cannot share a transaction. For publication,
+Firestore orders role revocation and the write transaction by commit. A write
+that commits first remains published and audited. Auth-only changes racing an
+already checked request do not carry the same transactional guarantee.
