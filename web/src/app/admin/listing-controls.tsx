@@ -48,7 +48,7 @@ export function PublicationControl({ id, status, from }: {
     <form method="post" action="/admin/mutate">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="returnTo" value={from} />
-      <button name="action" value="publish" className={publishButton}>Publish</button>
+      <button name="action" value="publish" className={publishButton}>Publish to web and mobile</button>
     </form>
   );
 }

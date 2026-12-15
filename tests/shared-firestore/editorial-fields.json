@@ -1,0 +1,26 @@
+{
+  "title": {
+    "stringValue": "Editorial Internship"
+  },
+  "description": {
+    "stringValue": "A fictional editorial listing."
+  },
+  "organisationName": {
+    "stringValue": "Editorial Demo"
+  },
+  "ownerUid": {
+    "stringValue": "yarpoe-web-editorial"
+  },
+  "type": {
+    "stringValue": "internship"
+  },
+  "applicationUrl": {
+    "stringValue": "https://example.org/editorial-apply"
+  },
+  "published": {
+    "booleanValue": true
+  },
+  "deadline": {
+    "timestampValue": "2099-05-20T00:00:00Z"
+  }
+}

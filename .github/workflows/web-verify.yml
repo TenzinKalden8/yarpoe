@@ -34,7 +34,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Verify Authentication and Firestore integration
+      - name: Verify website and mobile clients against the shared emulator policy
         env:
           YARPOE_DATA_SOURCE: emulator
           YARPOE_FIREBASE_PROJECT_ID: demo-yarpoe-web
@@ -44,5 +44,5 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           npx --yes --package firebase-tools@15.23.0 firebase emulators:exec \
-            --only auth,firestore --project demo-yarpoe-web --config emulator/firebase.ci.json \
+            --only auth,firestore --project demo-yarpoe-web --config emulator/firebase.shared.json \
             'env -u FIREBASE_CONFIG -u GOOGLE_APPLICATION_CREDENTIALS npm run test:integration'

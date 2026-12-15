@@ -82,10 +82,10 @@ YARPOE_FIREBASE_PROJECT_ID=demo-yarpoe-web \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8787 \
 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199 \
 firebase emulators:exec --only auth,firestore --project demo-yarpoe-web \
-  --config emulator/firebase.ci.json 'env -u FIREBASE_CONFIG -u GOOGLE_APPLICATION_CREDENTIALS npm run test:integration'
+  --config emulator/firebase.shared.json 'env -u FIREBASE_CONFIG -u GOOGLE_APPLICATION_CREDENTIALS npm run test:integration'
 ```
 
-The website CI uses the same emulator command with the pinned Firebase CLI. The admin integration test provisions disposable users and exercises sign-in, editor authorization, listing changes, and direct client write denial.
+The website CI uses the same emulator command with the pinned Firebase CLI and candidate shared rules. See the [shared Firestore policy](../docs/shared-firestore-security.md). The admin integration test provisions disposable users and exercises sign-in, editor authorization, listing changes, and direct client write denial.
 
 ## Local editor dashboard
 
